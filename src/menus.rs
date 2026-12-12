@@ -102,6 +102,8 @@ pub struct MenuContext {
     pub can_move_down: bool,
     pub groups: Vec<MenuNode>,
     pub destinations: Vec<MenuDestination>,
+    /// Categories under the group a group menu was opened on; empty for other kinds.
+    pub categories: Vec<MenuNode>,
 }
 
 /// Command bases. `region` and `tree` are the only places allowed to spell these out.
@@ -109,6 +111,8 @@ const BATCH_BASE: u32 = 30;
 const VIEW_BASE: u32 = 40;
 pub const MOVE_BASE: u32 = 100;
 pub const COPY_BASE: u32 = MOVE_BASE + crate::storage::MAX_COLLECTIONS as u32;
+/// Category rows in a group menu: two commands per category (rename, delete).
+pub const CATEGORY_BASE: u32 = COPY_BASE + crate::storage::MAX_COLLECTIONS as u32;
 
 /// Which dispatch arm of `ui_commands` handles a command. A tree may only emit ids its kind's
 /// region accepts; the test over both directions is what keeps the two menus built here from
@@ -138,9 +142,7 @@ pub fn region(kind: i32, command: u32) -> Option<Region> {
         }
         1 => ((1..=4).contains(&command) || (6..=15).contains(&command) || command >= MOVE_BASE)
             .then_some(Region::Item),
-        2 | 3 => {
-            (matches!(command, 1 | 3..=6) || command >= MOVE_BASE).then_some(Region::Collection)
-        }
+        2 | 3 => ((1..=6).contains(&command) || command >= MOVE_BASE).then_some(Region::Collection),
         _ => None,
     }
 }
@@ -211,8 +213,6 @@ fn manage_menu(ctx: &MenuContext, locale: crate::i18n::Locale) -> Vec<MenuItem> 
         MenuItem::separator(),
         MenuItem::action(s("添加项目…", "Add Item…"), VIEW_BASE).icon('\u{e710}'),
         MenuItem::action(s("添加文件…", "Add Files…"), VIEW_BASE + 1).icon('\u{e8b7}'),
-        MenuItem::action(s("扫描导入软件…", "Scan Installed Apps…"), VIEW_BASE + 7)
-            .icon('\u{e773}'),
         MenuItem::separator(),
         MenuItem::submenu(
             s("图标大小", "Icon Size"),
@@ -352,15 +352,7 @@ fn item_menu(ctx: &MenuContext, locale: crate::i18n::Locale) -> Vec<MenuItem> {
 fn collection_menu(ctx: &MenuContext, kind: i32, locale: crate::i18n::Locale) -> Vec<MenuItem> {
     let s = |zh, en| crate::i18n::t_for(locale, zh, en);
     let mut items = vec![
-        MenuItem::action(
-            if kind == 2 {
-                s("新建分组", "New Group")
-            } else {
-                s("新建子分类", "New Category")
-            },
-            1,
-        )
-        .icon('\u{e710}'),
+        MenuItem::action(s("新建分组", "New Group"), 1).icon('\u{e710}'),
         MenuItem::action(s("编辑…", "Rename…"), 3).icon('\u{e70f}'),
         MenuItem::separator(),
         MenuItem::submenu(

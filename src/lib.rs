@@ -13,6 +13,7 @@ pub mod paths;
 pub mod platform;
 pub mod policy;
 pub mod search;
+pub mod sections;
 pub mod storage;
 pub mod windowing;
 

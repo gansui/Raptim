@@ -18,7 +18,7 @@ This guide covers Raptim 0.1.6, including its CLI flags, daily interactions, key
 
 ## Getting Started and CLI Flags
 
-On first launch, Raptim creates `raptim.db` in the data directory with a starter group and category (**`Common / Default`** on English Windows systems, or **`常用 / 默认分类`** on Simplified Chinese systems). All files stay directly inside the data directory without writing app data under `%AppData%`.
+On first launch, Raptim creates `raptim.db` in the data directory with a starter group (**`Common`** on English Windows systems, or **`常用`** on Simplified Chinese systems). All files stay directly inside the data directory without writing app data under `%AppData%`.
 
 Command-line flags control data location and startup behavior:
 
@@ -47,12 +47,11 @@ The main window uses Fluent styling and Windows 11 rounded corners, keeping rena
 | Area | Behavior |
 | --- | --- |
 | Title bar | Drag region on the left; Search, Add item, Pin, **More**, and Close buttons on the right. **Close hides the window** (summon again via hotkey, tray, or relaunch); there is no minimize button. |
-| Top group bar | Horizontally scrollable top-level groups, plus a trailing **+** button to create a group (no background context menu). |
-| Left category sidebar | Subcategories under the selected group with wrapping labels, vertical scrolling, and a bottom **+** button (no background context menu). |
+| Group sections | Every top-level group is shown side by side on the same screen, up to 4 per row and wrapping after 4 (at most 8 groups). Each card shows the group name, item count, and its own item grid with a fixed height and independent scrolling; clicking a group header makes it the active group. |
 | Item view | Grid view (Small 26 px ≤ 5 cols / Medium 34 px ≤ 4 cols / Large 44 px ≤ 3 cols, dropping to ≥ 2 cols on narrow windows) and two single-column list layouts: Standard shows name plus trimmed notes (falling back to target when notes are empty), and Compact shows icon and name on a single tight row. Clicking shows focus outlines during keyboard navigation without sticky highlight boxes. |
 | Hover tooltip & status bar | Hovering reveals name, full target path/URL, and up to 6 lines of notes. Bottom status messages auto-dismiss after 4.2 seconds (pausing while hovered) and coalesce identical messages. |
 
-Empty categories offer direct **Add item** and **Scan & import** buttons plus drag-and-drop hints.
+When the window has no items, the view offers a direct **Add item** button plus drag-and-drop hints.
 
 ## Organizing & Managing Items
 
@@ -69,19 +68,17 @@ Click **+** or press `Ctrl+N` to open the editor window:
 | `Shortcut` | `.lnk` shortcut path with Run mode (`Normal` / `Maximized` / `Minimized`) |
 | `App AUMID` | Opens the in-window `shell:AppsFolder` app picker to select installed Store/UWP apps and extract their icons |
 
-- **Category picker**: Keyboard-friendly group/category tree (`Enter` to select, `Esc` closes the tree overlay without losing form edits).
 - **Icons & image drop**: Extracts up to 256 px Shell icons and downscales to 128 px PNG. Web URL favicons are fetched on save, external drop (only for newly added URLs), or manual **Refresh icon** (startup icon backfill never connects to the internet). Drag any PNG, JPEG, or ICO image (up to 16 MB, 4096×4096) onto the editor to use a custom icon.
 - **Unsaved changes guard**: Prompts before discarding modified fields; `Ctrl+Enter` saves immediately.
 
 ### Drag-and-Drop & Bulk Import
 
-- **Explorer / Browser drop**: Drop up to 500 local files/folders/shortcuts or browser URLs at once. Dropping onto a sidebar category imports directly into that category; duplicates within the destination category are skipped automatically.
-- **Scan & import apps**: Open from **More → Scan Installed Apps…**, blank-space context menu, or the empty-category card. Scans Start Menu shortcuts (up to 4 levels deep, filtering uninstallers/readme/help entries) and `AppsFolder` packaged apps, lets you filter by keyword, and imports checked items excluding existing duplicates.
+- **Explorer / Browser drop**: Drop up to 500 local files/folders/shortcuts or browser URLs at once. Dropping onto an item inserts the entry into that item's group and reorders it, while dropping onto a group card imports directly into that group; duplicates within the destination group are skipped automatically.
 
 ### Reordering, Collections & Batch Mode
 
 - **Drag guard**: Holding left mouse button for **≥ 180 ms** and moving **≥ 12 DIP** starts drag-reordering with half-card/half-row insertion lines, preventing accidental triggers on quick flicks.
-- **Groups & categories**: Support drag-reordering among siblings, `F2` inline rename, **Move to group** for categories, and safe **Move & delete** or **Delete items without moving** (at least one top-level group is always retained).
+- **Groups**: Groups support sibling drag-reordering plus right-click create/rename/delete (at most 8, and at least one top-level group is always retained). Deleting a group can move its items to another group or **Delete items without moving**. Items can be reordered inside their group, and dragged onto another group card to move them there.
 - **Batch selection**: Open **Select Multiple** from **More** or blank-space menu; click, `Shift+Click`, `Space`, and `Ctrl+A` to select items, then use **Move**, **Copy**, or **Delete** from the floating action bar (removes launcher records only; original files remain intact). Duplicate clashes cancel the batch atomically without partial changes.
 
 ### Path Conversion & Broken Item Audit
@@ -93,7 +90,7 @@ Click **+** or press `Ctrl+N` to open the editor window:
 
 Click the search icon or press `Ctrl+F` to open the live search overlay. When **Type to search when focused** is enabled in General settings, typing any printable character while the main window has focus opens search automatically.
 
-- **Scope**: Filter by **All**, **Group**, or **Category**.
+- **Scope**: Always searches every group; the scope selector has been removed.
 - **Matching**: Matches item names, aliases (split by spaces, commas, semicolons, `、`, or `|`), and notes (**target paths excluded**) with multi-keyword, Pinyin, initials, and camelCase scoring. Pressing `Enter` during IME composition commits composition text instead of launching an item.
 
 | Shortcut | Scope | Action |
@@ -103,12 +100,12 @@ Click the search icon or press `Ctrl+F` to open the live search overlay. When **
 | `Ctrl+N` | Main window | Open Add item window |
 | `Ctrl+,` | Main window | Open Settings window |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Main / Settings | Zoom in / zoom out by 5% (`80%–150%`) or reset UI size to `100%` and save |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Main window | Switch to next / previous category |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Main window | Switch to next / previous group (as the active group; all groups stay visible) |
 | `↑` `↓` `←` `→` / `Home` `End` | Main window | Navigate items or search results |
 | `Enter` | Item / Search result | Launch item (or toggle checkbox in batch mode) |
 | `Shift+Enter` | Item / Search result | Run as administrator |
 | `Alt+Enter` | Item / Search result | Open Editor for selected item |
-| `F2` | Nav / Item | Inline-rename focused group/category, or open Editor for focused item |
+| `F2` | Item | Open the Editor for the selected item (rename groups via their context menus) |
 | `Delete` | Item grid | Prompt to delete selected item |
 | `Space` | Batch mode | Toggle selection on focused item |
 | `Ctrl+A` | Batch mode | Select all items in current view |
@@ -119,7 +116,7 @@ Click the search icon or press `Ctrl+F` to open the live search overlay. When **
 
 All context menus are owner-drawn in Light/Dark theme with icons and semantic separators:
 
-- Choose **Standard · 2 Lines** or **Compact · 1 Line** under **List View** in either the title-bar **More** menu or the blank-area context menu. Both menus also offer **Select Multiple**, **Add Item…** / **Add Files…**, **Scan Installed Apps…**, **Icon Size**, and **Sort by Name**. **More** adds **Data**, **Convert Paths**, **Restore Window Position**, **Settings…**, and **Quit**.
+- Choose **Standard · 2 Lines** or **Compact · 1 Line** under **List View** in either the title-bar **More** menu or the blank-area context menu. Both menus also offer **Select Multiple**, **Add Item…** / **Add Files…**, **Icon Size**, and **Sort by Name**. **More** adds **Data**, **Convert Paths**, **Restore Window Position**, **Settings…**, and **Quit**.
 - **Item context menu**: Open / Open file location / Copy target → Edit / Relocate → Run as administrator / Windows native menu / Create desktop shortcut / Refresh icon → Move to / Copy to → Reorder / Path conversion → Delete. Unsupported actions (like elevation or path conversion on URLs) and out-of-bounds moves are disabled automatically.
 - **System tray menu**: Right-click exposes **Show Raptim** / **Restore Window Position**, session toggles (**Pause Auto-Hide**, **Pause Game DND** synced bi-directionally with pin & settings), **Settings**, and **Quit**. Left-clicking the tray icon shows the window. The tray tooltip shows the active global hotkey when enabled, falls back to **Middle-click** if enabled, or `Raptim`.
 
@@ -152,7 +149,6 @@ Settings are organized into six tabs with grouped Fluent cards (changes apply an
 | | **Launch & browsing** · Hide after launch | Automatically hides main window after launching an item (off) |
 | | **Launch & browsing** · Open launched apps on cursor's screen | Every external launch passes native `SEE_MASK_HMONITOR` for the cursor's display; enabling this option (off by default) also briefly watches for newly created, visible standard top-level windows (matched by PID, resolved `.lnk` target, UWP `ApplicationFrameWindow` child PID, or Explorer window, while skipping elevated/existing/minimized/fullscreen/strict-protected windows) and relocates them onto the cursor's display with DPI-aware scaling, work-area clamping, and maximized-state preservation |
 | | **Launch & browsing** · Type to search when focused | Printable keystrokes open live search immediately (off) |
-| | **Launch & browsing** · Switch categories on hover / Hover delay | Auto-select hovered tabs after `200 ms` / `350 ms` (default) / `600 ms` (off) |
 | | **System** · Launch at startup | Writes HKCU `CurrentVersion\Run` with `--data-dir` & `--silent` (off by default); warns if path moved or disabled in Task Manager |
 | **Summon** | **Keyboard hotkey** · Enable global hotkey | Enabled by default; disabling unregisters the global hotkey and collapses the shortcut row (edge hover, tray, and middle-click remain usable) |
 | | **Keyboard hotkey** · Global hotkey | Record shortcut or reset to `Ctrl+Alt+Space`; keeps previous shortcut on conflict (hotkey and middle-click hook pause while recording) |

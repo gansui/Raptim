@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use raptim::{
-    AppOption, BrokenOption, DestinationNode, DiscoverOption, EditorWindow, I18n, Item, MainWindow,
-    NavItem, NoticeItem, Palette, ScopeNode, SettingsWindow, Theme,
+    AppOption, BrokenOption, DestinationNode, EditorWindow, I18n, Item, MainWindow, NoticeItem,
+    Palette, ScopeNode, Section, SettingsWindow, Theme,
     launch::Failure,
     model::*,
     platform,
@@ -119,6 +119,8 @@ struct App {
     icon_rows_dirty: bool,
     visible_icons: std::collections::HashSet<(i64, u32)>,
     items_signature: Vec<ItemSignature>,
+    section_signature: Vec<(i32, SharedString)>,
+    section_spans: Vec<usize>,
     results_signature: Vec<ItemSignature>,
     /// Row ids parallel to the `items` and `results` models, so the viewport sweep can read an id
     /// without cloning a whole row. Rebuilt exactly when the matching model is.
@@ -152,10 +154,6 @@ struct App {
     icon_pending: bool,
     saving_editor: bool,
     silent_startup: bool,
-    discovered_apps: Vec<platform::DiscoveredApp>,
-    discovered_checked: Vec<bool>,
-    discover_generation: u64,
-    discover_collection: i64,
     broken_generation: u64,
     broken_items: Vec<BrokenEntry>,
 }
@@ -1378,28 +1376,7 @@ impl App {
                 .unwrap()
                 .id;
         }
-        let groups: Vec<_> = self
-            .collections
-            .iter()
-            .filter(|c| c.parent_id.is_none())
-            .map(|c| NavItem {
-                id: c.id as i32,
-                name: c.name.clone().into(),
-            })
-            .collect();
-        self.main.set_groups(Rc::new(VecModel::from(groups)).into());
         self.main.set_group_id(self.group as i32);
-        let categories: Vec<_> = self
-            .collections
-            .iter()
-            .filter(|c| c.parent_id == Some(self.group))
-            .map(|c| NavItem {
-                id: c.id as i32,
-                name: c.name.clone().into(),
-            })
-            .collect();
-        self.main
-            .set_categories(Rc::new(VecModel::from(categories)).into());
         self.main.set_category_id(self.collection as i32);
         self.render_items();
         self.restore_view();
@@ -1411,21 +1388,54 @@ impl App {
     }
 
     fn render_items(&mut self) {
-        let items: Vec<_> = self
-            .entries
-            .iter()
-            .filter(|e| e.collection_id == self.collection)
-            .map(|e| self.display_item(e, false))
-            .collect();
-        let signature = item_signatures(&items);
+        let data = raptim::sections::section_entries(&self.collections, &self.entries);
+        let mut all_items: Vec<Item> = Vec::new();
+        let mut sections: Vec<Section> = Vec::with_capacity(data.len());
+        let mut spans: Vec<usize> = Vec::with_capacity(data.len());
+        let mut section_signature: Vec<(i32, SharedString)> = Vec::with_capacity(data.len());
+        for group in data {
+            let section_items: Vec<Item> = group
+                .entries
+                .iter()
+                .map(|&index| self.display_item(&self.entries[index], false))
+                .collect();
+            spans.push(section_items.len());
+            all_items.extend(section_items.iter().cloned());
+            section_signature.push((group.group.id as i32, group.group.name.clone().into()));
+            sections.push(Section {
+                id: group.group.id as i32,
+                name: group.group.name.clone().into(),
+                items: Rc::new(VecModel::from(section_items)).into(),
+            });
+        }
+        let signature = item_signatures(&all_items);
         let rows_changed = signature != self.items_signature;
+        let sections_changed = rows_changed
+            || section_signature != self.section_signature
+            || spans != self.section_spans;
+        self.section_signature = section_signature;
+        self.section_spans = spans;
         if rows_changed {
             self.items_signature = signature;
-            self.grid_ids = items.iter().map(|i| i64::from(i.id)).collect();
+            self.grid_ids = all_items.iter().map(|i| i64::from(i.id)).collect();
             self.collection_ids = self.grid_ids.iter().copied().collect();
-            self.main.set_items(Rc::new(VecModel::from(items)).into());
+            self.main
+                .set_items(Rc::new(VecModel::from(all_items)).into());
             self.visible_icons.clear();
             self.icon_bands.clear();
+        }
+        if sections_changed {
+            self.main
+                .set_sections(Rc::new(VecModel::from(sections)).into());
+            self.main.set_section_spans(
+                Rc::new(VecModel::from(
+                    self.section_spans
+                        .iter()
+                        .map(|&n| n as i32)
+                        .collect::<Vec<_>>(),
+                ))
+                .into(),
+            );
         }
         let search_rows_changed = if self.main.get_search_open() {
             self.render_search()
@@ -1496,7 +1506,7 @@ impl App {
             self.search_index.sync(&self.entries);
             self.search_dirty = false;
         }
-        let scope = self.main.get_search_scope();
+        let scope = 0;
         let scope_key = (scope, self.group, self.collection);
         if self
             .eligible
@@ -2284,11 +2294,9 @@ impl App {
         }
         self.data_epoch += 1;
         self.broken_generation = self.broken_generation.wrapping_add(1);
-        self.discover_generation = self.discover_generation.wrapping_add(1);
         self.main.set_confirm_delete(false);
         self.main.set_collection_delete(false);
         self.main.set_conversion_open(false);
-        self.main.set_discover_open(false);
         self.main.set_broken_open(false);
         self.main.set_relocate_open(false);
         self.main.set_inline_kind(0);
@@ -2409,29 +2417,23 @@ impl App {
         if !self.finish_inline() {
             return;
         }
-        let mut ordered = Vec::new();
-        for group in self.collections.iter().filter(|c| c.parent_id.is_none()) {
-            for cat in self
-                .collections
-                .iter()
-                .filter(|c| c.parent_id == Some(group.id))
-            {
-                ordered.push((group.id, cat.id));
-            }
-        }
+        let ordered: Vec<i64> = self
+            .collections
+            .iter()
+            .filter(|c| c.parent_id.is_none())
+            .map(|c| c.id)
+            .collect();
         if ordered.len() <= 1 {
             return;
         }
-        let current = ordered
-            .iter()
-            .position(|&(g, c)| g == self.group && c == self.collection)
-            .unwrap_or(0);
+        let current = ordered.iter().position(|&g| g == self.group).unwrap_or(0);
         let next = if step >= 0 {
             (current + 1) % ordered.len()
         } else {
             (current + ordered.len() - 1) % ordered.len()
         };
-        let (group, category) = ordered[next];
+        let group = ordered[next];
+        let category = self.category_for(group);
         self.remember_view();
         self.reset_batch_selection();
         self.group = group;
@@ -2671,6 +2673,8 @@ fn run_at_with_mode(
         icon_rows_dirty: false,
         visible_icons: Default::default(),
         items_signature: Default::default(),
+        section_signature: Default::default(),
+        section_spans: Default::default(),
         results_signature: Default::default(),
         grid_ids: Default::default(),
         result_ids: Default::default(),
@@ -2697,10 +2701,6 @@ fn run_at_with_mode(
         icon_pending: false,
         saving_editor: false,
         silent_startup,
-        discovered_apps: Vec::new(),
-        discovered_checked: Vec::new(),
-        discover_generation: 0,
-        discover_collection: 0,
         broken_generation: 0,
         broken_items: Vec::new(),
     }));
@@ -2774,13 +2774,19 @@ fn run_at_with_mode(
         data
     });
     let weak = Rc::downgrade(&app);
-    main.on_can_drop(move |data| {
+    main.on_can_drop(move |data, before| {
         weak.upgrade().is_some_and(|app| {
             let s = app.borrow();
-            !s.main.get_busy()
-                && !s.main.get_batch_mode()
-                && s.main.get_query().is_empty()
-                && dragged_id(&data).is_some_and(|id| s.collection_ids.contains(&id))
+            if s.main.get_busy() || s.main.get_batch_mode() || !s.main.get_query().is_empty() {
+                return false;
+            }
+            let Some(source) = dragged_id(&data) else {
+                return false;
+            };
+            if !s.collection_ids.contains(&source) {
+                return false;
+            }
+            s.entries.iter().any(|entry| entry.id == i64::from(before))
         })
     });
     let weak = Rc::downgrade(&app);
@@ -2792,7 +2798,64 @@ fn run_at_with_mode(
         if !s.main.get_query().is_empty() || s.main.get_busy() || s.main.get_batch_mode() {
             return false;
         }
+        // 并列视图里所有分组同屏，拖到别的组的条目上等于移动到该组。
+        let source = s
+            .entries
+            .iter()
+            .find(|e| e.id == id)
+            .map(|e| e.collection_id);
+        let target = s
+            .entries
+            .iter()
+            .find(|e| e.id == i64::from(before))
+            .map(|e| e.collection_id);
+        let (Some(source), Some(target)) = (source, target) else {
+            return false;
+        };
+        if source != target
+            && let Err(e) = s.store.move_to_collection(id, target)
+        {
+            s.status(e);
+            return false;
+        }
         match s.store.move_at(id, i64::from(before), after) {
+            Ok(()) => {
+                s.main.set_selected_id(id as i32);
+                s.report_refresh();
+                true
+            }
+            Err(e) => {
+                s.status(e);
+                false
+            }
+        }
+    });
+    let weak = Rc::downgrade(&app);
+    main.on_can_drop_group(move |data, group| {
+        weak.upgrade().is_some_and(|app| {
+            let s = app.borrow();
+            if s.main.get_busy() || s.main.get_batch_mode() || !s.main.get_query().is_empty() {
+                return false;
+            }
+            dragged_id(&data).is_some_and(|id| {
+                s.collection_ids.contains(&id) && s.category_for(i64::from(group)) != 0
+            })
+        })
+    });
+    let weak = Rc::downgrade(&app);
+    main.on_drop_into_group(move |data, group| {
+        let (Some(app), Some(id)) = (weak.upgrade(), dragged_id(&data)) else {
+            return false;
+        };
+        let mut s = app.borrow_mut();
+        if !s.main.get_query().is_empty() || s.main.get_busy() || s.main.get_batch_mode() {
+            return false;
+        }
+        let destination = s.category_for(i64::from(group));
+        if destination == 0 {
+            return false;
+        }
+        match s.store.move_to_collection(id, destination) {
             Ok(()) => {
                 s.main.set_selected_id(id as i32);
                 s.report_refresh();
@@ -2811,17 +2874,27 @@ fn run_at_with_mode(
         if !s.finish_inline() {
             return;
         }
-        s.remember_view();
-        s.reset_batch_selection();
         s.group = i64::from(id);
-        s.collection = s
-            .browsing
-            .group_categories
-            .get(&s.group)
-            .copied()
-            .unwrap_or(s.group);
-        if let Err(e) = s.rebuild_navigation() {
-            s.status(e);
+        s.collection = s.category_for(s.group);
+    });
+    bind!(main, on_entry_focused, |s, id| {
+        let focused = s
+            .entries
+            .iter()
+            .find(|e| e.id == i64::from(id))
+            .map(|entry| {
+                let collection = entry.collection_id;
+                (
+                    collection,
+                    s.collections
+                        .iter()
+                        .find(|c| c.id == collection)
+                        .and_then(|c| c.parent_id),
+                )
+            });
+        if let Some((collection, group)) = focused {
+            s.collection = collection;
+            s.group = group.unwrap_or(collection);
         }
     });
     bind!(main, on_choose_category, |s, id| {
@@ -3041,10 +3114,7 @@ fn run_at_with_mode(
         s.request_quit();
     });
     bind!(main, on_escape, |s| {
-        if s.main.get_discover_open() {
-            s.main.set_discover_open(false);
-            s.main.invoke_focus_browser();
-        } else if s.main.get_broken_open() {
+        if s.main.get_broken_open() {
             s.main.set_broken_open(false);
             s.main.invoke_focus_browser();
         } else if s.main.get_relocate_open() {
@@ -3080,21 +3150,6 @@ fn run_at_with_mode(
         } else {
             s.hide_all();
         }
-    });
-    bind!(main, on_discover_apps, |s| {
-        s.begin_discover_apps();
-    });
-    bind!(main, on_discover_refilter, |s| {
-        s.render_discover_list();
-    });
-    bind!(main, on_discover_toggle, |s, idx| {
-        s.toggle_discovered(idx);
-    });
-    bind!(main, on_discover_all, |s, checked| {
-        s.select_all_discovered(checked);
-    });
-    bind!(main, on_discover_import, |s| {
-        s.import_discovered();
     });
     let panel_sink = app.borrow().events.clone();
     main.on_panel_closed(move |panel| {

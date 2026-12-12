@@ -1,6 +1,6 @@
 use crate::PlatformHandle;
 use crate::demo::PreviewData;
-use raptim::{EditorWindow, I18n, Item, MainWindow, SettingsWindow};
+use raptim::{EditorWindow, I18n, Item, MainWindow, Section, SettingsWindow};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
@@ -106,18 +106,6 @@ pub const SCENES: &[SceneSpec] = &[
         description: "批量移动或复制时展开分组/分类树形选择器，支持键盘导航与重复目标预检。",
         description_en: "Expandable group/category tree picker with keyboard navigation and duplicate clash pre-check.",
         in_showcase: false,
-        width: 396.0,
-        height: 540.0,
-    },
-    SceneSpec {
-        id: "main-discover",
-        group: "主窗口",
-        group_en: "Main Window",
-        title: "主窗口 · 扫描导入软件",
-        title_en: "Main Window · Scan & Import Apps",
-        description: "后台扫描系统开始菜单与已安装应用列表，支持关键词筛选并勾选批量导入。",
-        description_en: "Background scan of Start Menu shortcuts and installed Store/UWP apps with filter and batch import.",
-        in_showcase: true,
         width: 396.0,
         height: 540.0,
     },
@@ -329,8 +317,6 @@ fn strings(values: &[String]) -> ModelRc<SharedString> {
 
 fn configure_main(ui: &MainWindow, data: &PreviewData, batch_checked: bool, en: bool) {
     ui.global::<I18n>().set_en(en);
-    ui.set_groups(model(data.groups.clone()));
-    ui.set_categories(model(data.categories.clone()));
     ui.set_group_id(data.active_group);
     ui.set_category_id(data.active_category);
     ui.set_icon_size(1);
@@ -347,6 +333,18 @@ fn configure_main(ui: &MainWindow, data: &PreviewData, batch_checked: bool, en: 
             item
         })
         .collect();
+    let group_name = data
+        .groups
+        .iter()
+        .find(|group| group.id == data.active_group)
+        .map_or_else(Default::default, |group| group.name.clone());
+    let spans = vec![items.len() as i32];
+    ui.set_sections(model(vec![Section {
+        id: data.active_group,
+        name: group_name,
+        items: model(items.clone()),
+    }]));
+    ui.set_section_spans(model(spans));
     ui.set_items(model(items));
 }
 
@@ -439,24 +437,6 @@ pub fn render_scene(
                 }
                 .into(),
             );
-            platform.render_component(&ui, dark, scale, scene.width, scene.height)
-        }
-        "main-discover" => {
-            let ui = MainWindow::new().map_err(|e| e.to_string())?;
-            configure_main(&ui, data, false, en);
-            let selected = data.discover_items.iter().filter(|d| d.checked).count() as i32;
-            ui.set_discover_open(true);
-            ui.set_discover_loading(false);
-            ui.set_discover_target_name(
-                if en {
-                    "Common / Daily Apps"
-                } else {
-                    "常用 / 日常应用"
-                }
-                .into(),
-            );
-            ui.set_discover_items(model(data.discover_items.clone()));
-            ui.set_discover_selected_count(selected);
             platform.render_component(&ui, dark, scale, scene.width, scene.height)
         }
         "main-broken" => {
@@ -657,8 +637,6 @@ pub fn render_scene(
             let ui = SettingsWindow::new().map_err(|e| e.to_string())?;
             configure_settings(&ui, data, dark, en);
             ui.set_page(0);
-            ui.set_hover_switch(true);
-            ui.set_hover_delay(350);
             ui.set_type_to_search(true);
             ui.set_hide_after_launch(false);
             ui.set_double_click(false);

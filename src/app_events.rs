@@ -58,11 +58,6 @@ pub(super) enum AppEvent {
     },
     BackupFinished(std::result::Result<(), String>),
     LaunchFinished(Option<Failure>),
-    DiscoveredAppsReady {
-        generation: u64,
-        collection_id: i64,
-        apps: Vec<platform::DiscoveredApp>,
-    },
     InstalledAppsReady {
         generation: u64,
         apps: Vec<(String, String)>,
@@ -189,13 +184,6 @@ impl App {
                 self.update_visible_icons();
             }
             AppEvent::MainPanelClosed(panel) => match panel {
-                0 if !self.main.get_discover_open() => {
-                    self.discovered_apps.clear();
-                    self.discovered_apps.shrink_to_fit();
-                    self.discovered_checked.clear();
-                    self.discovered_checked.shrink_to_fit();
-                    self.main.set_discover_items(ModelRc::default());
-                }
                 1 if !self.main.get_broken_open() => {
                     self.broken_items.clear();
                     self.broken_items.shrink_to_fit();
@@ -445,20 +433,6 @@ impl App {
                         self.status(failure.message.clone());
                         self.show_relocate(failure.entry, &failure.message, failure.relocatable);
                     }
-                }
-            }
-            AppEvent::DiscoveredAppsReady {
-                generation,
-                collection_id,
-                apps,
-            } => {
-                if self.main.get_discover_open() && generation == self.discover_generation {
-                    self.discover_collection = collection_id;
-                    self.discovered_checked = vec![false; apps.len()];
-                    self.discovered_apps = apps;
-                    self.main.set_discover_loading(false);
-                    self.render_discover_list();
-                    self.main.invoke_focus_discover_filter();
                 }
             }
             AppEvent::InstalledAppsReady { generation, apps } => {

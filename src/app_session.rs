@@ -202,11 +202,12 @@ impl App {
             self.main.set_drop_hover(false);
             return;
         }
-        let destination = if self.main.get_external_category() != 0 {
-            self.category_for(i64::from(self.main.get_external_category()))
+        let group = if self.main.get_external_group() != 0 {
+            i64::from(self.main.get_external_group())
         } else {
-            self.collection
+            self.group
         };
+        let destination = self.category_for(group);
         self.main.set_drop_hover(false);
         match drop_data {
             raptim::importing::ExternalDrop::Files(paths) => {
@@ -282,11 +283,13 @@ impl App {
         let grid_edge =
             raptim::icons::target_physical_edge(self.grid_icon_logical_px(), scale_factor);
         let search_edge = raptim::icons::target_physical_edge(24, scale_factor);
+        // 合并视图里每个分组标题都占几十像素，`grid_first` 按纯行高估算会随滚动越来越偏。
+        // 往前多取一段、总量取满 256 的上限，宁可多加载几个图标也不能漏掉可见行。
         let mut raw_bands = vec![(
             self.main.get_items(),
             &self.grid_ids[..],
-            self.main.get_grid_first(),
-            self.main.get_grid_visible_count().max(36),
+            self.main.get_grid_first().saturating_sub(128).max(0),
+            self.main.get_grid_visible_count().max(256),
             grid_edge,
         )];
         if self.main.get_search_open() {
@@ -527,13 +530,12 @@ impl App {
             .insert(self.group, self.collection);
     }
     pub(super) fn restore_view(&self) {
-        let (scroll, focus, index) = self
+        let (_, focus, index) = self
             .browsing
             .views
             .get(&self.collection)
             .copied()
             .unwrap_or_default();
-        self.main.set_grid_scroll(scroll);
         let id = if focus == 0 {
             0
         } else if self.grid_ids.contains(&i64::from(focus)) {
@@ -597,32 +599,21 @@ impl App {
     }
     fn build_destination_nodes(
         &self,
-        expanded: &std::collections::HashSet<i64>,
+        _expanded: &std::collections::HashSet<i64>,
     ) -> Vec<DestinationNode> {
-        let mut nodes = Vec::new();
-        for group in self.collections.iter().filter(|c| c.parent_id.is_none()) {
-            let is_expanded = expanded.contains(&group.id);
-            nodes.push(DestinationNode {
-                id: group.id as i32,
-                parent: 0,
-                name: group.name.clone().into(),
-                expanded: is_expanded,
-            });
-            if is_expanded {
-                nodes.extend(
-                    self.collections
-                        .iter()
-                        .filter(|c| c.parent_id == Some(group.id))
-                        .map(|c| DestinationNode {
-                            id: c.id as i32,
-                            parent: group.id as i32,
-                            name: c.name.clone().into(),
-                            expanded: false,
-                        }),
-                );
-            }
-        }
-        nodes
+        self.collections
+            .iter()
+            .filter(|c| c.parent_id.is_none())
+            .filter_map(|group| {
+                let destination = self.category_for(group.id);
+                (destination != 0).then(|| DestinationNode {
+                    id: destination as i32,
+                    parent: 0,
+                    name: group.name.clone().into(),
+                    expanded: false,
+                })
+            })
+            .collect()
     }
     fn batch_tree(&self) {
         let nodes = self.build_destination_nodes(&self.batch_expanded);
@@ -669,7 +660,6 @@ impl App {
                 .position(|n| n.id == selected)
                 .unwrap_or(0) as i32;
             session.window.set_collection_cursor(index);
-            session.window.invoke_focus_collection_tree();
         }
     }
     pub(super) fn collection_node(&mut self, id: i32) {

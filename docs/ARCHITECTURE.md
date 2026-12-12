@@ -54,7 +54,8 @@ flowchart TB
 | `src/app_input.rs` | winit 事件钩子、`ScaleFactorChanged` 有效缩放与 `inner_size_writer.request_inner_size` / `dpi_changed_physical_size` 重算、OS 脏区消费、IME 组合态保护、拖拽防误触与键盘导航 |
 | `src/app_session.rs` | 贴边保护恢复、外部拖放注册、多尺寸 `(id, edge)` 可见带图标刷新（网格与搜索 24 DIP 并存）、`save_window` 极小/瞬态几何保护、树形目标选择与批量整理 |
 | `src/app_settings.rs` | 设置窗口按需创建（`initial_child_logical_size` 阻尼预缩放）、双语 `notice_items`、托盘提示回退、配置同步校验（含中键/呼出位置/贴边延迟与热键开关回滚）、录制期暂停热键与鼠标钩子联动 |
-| `src/app_tools.rs` | 已安装软件扫描导入、失效项目巡检与就地重定位 |
+| `src/app_tools.rs` | 失效项目巡检与就地重定位 |
+| `src/sections.rs` | 按一级分组的位置把条目合并为同屏分组区块（`SectionEntries`、`section_entries`），供主窗口以 4 列网格一次渲染全部分组 |
 | `src/ui_commands.rs` | 右键/「更多」菜单上下文快照、命令路由及路径转换预览 |
 | `src/i18n.rs` | `Locale::{ZhCn, EnUs}`、无锁 `ACTIVE_LOCALE`、BCP-47 标签解析与运行时 `t()` 双语文案查找 |
 | `src/model.rs` | 六类 `Target`、网址归一化（`normalize_url`）、`Entry`（base64 图标字段）、界面缩放精细步进（`UI_SCALE_STEP_PERCENT = 5` / `step_ui_scale_percent`）、`Settings`（含 `hotkey_enabled` / `summon_position` / `middle_click_summon` / `middle_click_long_press` / `edge_reveal_delay_ms` 与 `effective_summon_position` 兼容映射）与 `Export` |
@@ -163,7 +164,7 @@ sequenceDiagram
 | `collections` | `id`, `parent_id`（外键自引用 `ON DELETE RESTRICT`）, `name`, `position` |
 | `entries` | `id`, `collection_id`, `payload`（不含图标的条目 JSON）, `position`, `icon BLOB`, `dup_key TEXT` |
 | `settings` | 单行配置表（`id=1`），存储 `Settings` JSON（含 `language`、`ui_scale_percent`、`hotkey_enabled`、`summon_position`、`middle_click_summon`、`middle_click_long_press`、`middle_click_scope`、`edge_reveal_delay_ms` 等）；保持 `user_version = 2` / `format_version = 2` 不变，缺失字段按默认值补齐（并通过 `effective_summon_position()` 向后兼容旧版 `summon_at_cursor`），拒绝未知字段 |
-| `local_state` | 单行本机状态表（`id=1`），存储窗口坐标、尺寸、显示器名、贴边方向、`always_on_top` 及最后分组/分类；快照包含本表，界面恢复保留目标库本机状态 |
+| `local_state` | 单行本机状态表（`id=1`），存储窗口坐标、尺寸、显示器名、贴边方向、`always_on_top` 及最后分组；快照包含本表，界面恢复保留目标库本机状态 |
 
 ### `dup_key` 统一去重与索引设计
 
@@ -181,7 +182,7 @@ sequenceDiagram
 
 应用上下文菜单由纯数据模块 `raptim::menus` 与平台自绘层协作完成：
 
-- `raptim::menus::tree(kind, &MenuContext)` 根据菜单类型（`0` 标题栏「更多」、`1` 项目、`2` 分组、`3` 分类、`4` 空白区）构建菜单项树与图标字形（禁用 `DEFAULT_ICON = '\u{e8a5}'` 漏配）。
+- `raptim::menus::tree(kind, &MenuContext)` 根据菜单类型（`0` 标题栏「更多」、`1` 项目、`2` 分组、`3` 分类（仅旧数据兼容）、`4` 空白区）构建菜单项树与图标字形（禁用 `DEFAULT_ICON = '\u{e8a5}'` 漏配）。
 - `raptim::menus::region(kind, command)` 与 `src/ui_commands.rs` 双向核验命令号归属（`Region::{Manage, App, Item, Collection}`）；`MANAGE` 段（批量入口 `BATCH_BASE = 30` 与新增/视图/排序 `VIEW_BASE = 40..=48`）在空白右键与「更多」间共享一份构建与分发逻辑。
 - `platform::fluent_menu` 使用 Win32 Owner-Draw 弹出菜单按屏幕物理坐标呈现自绘图标、浅深色主题、`Segoe UI`/`Microsoft YaHei UI` 自适应字体与悬停圆角；内容字号与行高采用锚定 OS DPI 的阻尼缩放（`windowing::menu_scale_factor`），边框与分隔线厚度保持 OS DPI 比例，分隔线为 9 逻辑像素高禁用项以保证键盘和鼠标自动跳过；系统负责菜单模态跟踪与多级子菜单翻转；「Windows 原生菜单」单独经 Shell `IContextMenu` / `IContextMenu2` / `IContextMenu3` 弹出。
 
@@ -220,7 +221,7 @@ sequenceDiagram
 | 范围 | 模块路径 | 核心验证点 |
 | --- | --- | --- |
 | 模型、路径与存储 | `src/model.rs`、`src/paths.rs`、`src/storage.rs` | 网址规范化、窗口模式参与 `dup_key`、界面缩放档位步进、呼出位置/中键/贴边延迟/目标程序迁屏默认值及 `summon_at_cursor` 兼容映射、无文件系统探测校验、跨盘与相对路径往返、条目 CRUD/查重/覆盖索引/外部 `data_version` 校验/批量读图标、SQLite 快照与旧 JSON 恢复事务、设置越界拒绝及冲突库兼容打开 |
-| 检索、导入与启动 | `src/search.rs`、`src/icons.rs`、`src/importing.rs`、`src/launch.rs` | 全拼/首字母/驼峰/多词与作用域过滤排序、排除文件路径、`target_physical_edge` 1:1 计算、预乘 Alpha 无暗边重采样、多尺寸 `(id, edge)` 缓存并存与 16 MiB LRU 淘汰、单调 `generation` 防 ABA 与队列清理、拖拽文件与网址分类、OS 错误码映射与可重定位性分类 |
+| 检索、导入与启动 | `src/search.rs`、`src/icons.rs`、`src/importing.rs`、`src/launch.rs` | 全拼/首字母/驼峰/多词与作用域过滤排序、排除文件路径、`target_physical_edge` 1:1 计算、预乘 Alpha 无暗边重采样、多尺寸 `(id, edge)` 缓存并存与 16 MiB LRU 淘汰、单调 `generation` 防 ABA 与队列清理、拖拽文件与网址归类、OS 错误码映射与可重定位性分类 |
 | 双语、菜单、策略与窗口几何 | `src/i18n.rs`、`src/menus.rs`、`src/policy.rs`、`src/docking.rs`、`src/windowing.rs` | BCP-47 语言标签解析与无全局副作用解析、五类双语菜单树命令号唯一性及与 `Region` 双向映射、`bypass`/`Strict`/`Fullscreen` 优先级与延迟降级、`ShowSource::MiddleClick` 与 `ticket` 过期过滤、停靠过伸与阻尼动画、L 形角落缩放命中与贴边外扩缓冲、`should_reveal_edge` 驻留与按键抑制、物理脏区逻辑坐标转换、阻尼浮层（`0.92–1.24` / `0.92–1.35`）与 `0.84–1.40` 设置缩放、`work_center_position` / `initial_child_logical_size` / `dpi_changed_physical_size`、工作区限幅及 `reconcile_base_logical` 瞬态极小矩形保护 |
 | 输入、会话、事件与工具 | `src/gestures.rs`、`src/hotkey.rs`、`src/session.rs`、`src/diagnostics.rs`、`src/app_events.rs`、`src/app_tools.rs`、`src/main.rs` | 180 ms/12 DIP 拖拽防误触与快滑取消、IME preedit 组合状态、热键解析规范化、搜索范围与跨平台 `NoticeQueue` 合并/截断、日志脱敏与行边界半段截断、`EventSink` 唤醒合并、`shell:`/`::{`/`PATH` 失效判定及可打印搜索字符过滤 |
 | Windows 原生平台与预览工具 | `src/platform/{dialogs,discovery,drop_target,frame_clock,hotkey_worker,launch_monitor,mouse_hook,protection,release_check,shell_actions,web_icon,windows_impl}.rs`、`examples/ui_preview/{main,compose,scenes}.rs` | 备份临时文件原子替换、已安装软件图标提取与过滤、模拟 `IDataObject` 解析 Unicode/`text/x-moz-url`/取消不入库、`FrameClock` 帧同步代际、热键冲突不重复轮询与显式重试、目标窗口跨屏 DPI/工作区坐标重映射与类/样式过滤、`MiddleClickMachine` 拦截长按与 `SendInput` 回放状态转换、桌面/任务栏类名识别、6 px 拖动/滚轮/按键/修饰键取消、时间戳回绕与 `MouseHook` 惰性初始化、全屏/严格保护判定、GitHub Releases 语义版本比对与发布链接校验、`.lnk`/`.url` 往返读写、`<link>` 大小写与 PNG 缩略解析、工作目录回退、子窗口 Z 序与 OS 脏区合并、无头预览 CLI 与窗口画框合成 |

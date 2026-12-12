@@ -145,6 +145,23 @@ impl App {
                 })
                 .collect(),
             destinations,
+            categories: if kind == 2 {
+                let mut categories: Vec<_> = self
+                    .collections
+                    .iter()
+                    .filter(|c| c.parent_id == Some(i64::from(id)))
+                    .collect();
+                categories.sort_by_key(|c| (c.position, c.id));
+                categories
+                    .into_iter()
+                    .map(|c| MenuNode {
+                        id: c.id as i32,
+                        name: c.name.clone(),
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
         }
     }
 
@@ -206,15 +223,15 @@ impl App {
                                     d.parent_id.is_none()
                                 })
                         })
-                        .map(|d| NavItem {
-                            id: d.id as i32,
-                            name: self.collection_name(d.id),
-                        })
+                        .map(|d| (d.id as i32, self.collection_name(d.id)))
                         .collect();
-                    self.main
-                        .set_delete_names(strings(destinations.iter().map(|d| d.name.to_string())));
-                    self.delete_destinations =
-                        destinations.into_iter().map(|d| i64::from(d.id)).collect();
+                    self.main.set_delete_names(strings(
+                        destinations.iter().map(|(_, name)| name.to_string()),
+                    ));
+                    self.delete_destinations = destinations
+                        .into_iter()
+                        .map(|(id, _)| i64::from(id))
+                        .collect();
                     self.main.set_delete_target(0);
                     self.main.set_delete_discard(false);
                     self.main.set_collection_delete(true);
@@ -289,16 +306,6 @@ impl App {
                     1
                 },
             });
-            nodes.extend(children.iter().map(|c| ScopeNode {
-                id: c.id as i32,
-                label: c.name.clone().into(),
-                depth: 1,
-                state: if self.scope_selection.contains(&c.id) {
-                    2
-                } else {
-                    0
-                },
-            }));
         }
         self.main.set_scopes(Rc::new(VecModel::from(nodes)).into());
         let preview = raptim::commands::conversion_preview(
@@ -354,7 +361,6 @@ fn dispatch_manage(ui: &MainWindow, command: u32) {
         41 => ui.invoke_add_files(),
         42..=45 => ui.invoke_view_change(command as i32 - 42),
         46 => ui.invoke_global_action(7),
-        47 => ui.invoke_discover_apps(),
         48 => ui.invoke_view_change(4),
         _ => {}
     }
@@ -419,9 +425,20 @@ fn dispatch_item(
 fn dispatch_collection(ui: &MainWindow, ctx: &MenuContext, id: i32, kind: i32, command: u32) {
     match command {
         1 => ui.invoke_collection_action(id, if kind == 2 { 0 } else { 1 }, 0),
+        2 => ui.invoke_collection_action(id, 1, 0),
         3 => ui.invoke_collection_action(id, 2, 0),
         4 | 5 => ui.invoke_collection_action(id, 5, if command == 4 { -1 } else { 1 }),
         6 => ui.invoke_collection_action(id, 3, 0),
+        n if n >= menus::CATEGORY_BASE => {
+            let offset = (n - menus::CATEGORY_BASE) as usize;
+            if let Some(category) = ctx.categories.get(offset / 2) {
+                ui.invoke_collection_action(
+                    category.id,
+                    if offset.is_multiple_of(2) { 2 } else { 3 },
+                    0,
+                );
+            }
+        }
         n if n >= menus::MOVE_BASE => {
             if let Some(group) = ctx.groups.get((n - menus::MOVE_BASE) as usize) {
                 ui.invoke_collection_action(id, 4, group.id);

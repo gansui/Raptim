@@ -1,5 +1,5 @@
 use raptim::{
-    AppOption, BrokenOption, DestinationNode, DiscoverOption, Item, NavItem, NoticeItem, ScopeNode,
+    AppOption, BrokenOption, DestinationNode, Item, NavItem, NoticeItem, ScopeNode,
     model::{Collection, Entry, Export, Target},
 };
 use std::path::Path;
@@ -14,7 +14,6 @@ pub struct PreviewData {
     pub search_query: String,
     pub search_results: Vec<Item>,
     pub batch_nodes: Vec<DestinationNode>,
-    pub discover_items: Vec<DiscoverOption>,
     pub broken_items: Vec<BrokenOption>,
     pub conversion_scopes: Vec<ScopeNode>,
     pub picker_apps: Vec<AppOption>,
@@ -354,57 +353,6 @@ fn default_notice_items(en: bool) -> Vec<NoticeItem> {
         name: name.into(),
         version: version.into(),
         license: license.into(),
-        detail: detail.into(),
-    })
-    .collect()
-}
-
-fn default_discover_items(en: bool) -> Vec<DiscoverOption> {
-    let t = |zh, en_s| if en { en_s } else { zh };
-    [
-        (
-            true,
-            0,
-            "Visual Studio Code",
-            r"C:\Program Files\Microsoft VS Code\Code.exe",
-        ),
-        (
-            true,
-            1,
-            t("Windows 终端", "Windows Terminal"),
-            "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
-        ),
-        (
-            false,
-            2,
-            "7-Zip File Manager",
-            r"C:\Program Files\7-Zip\7zFM.exe",
-        ),
-        (
-            true,
-            3,
-            "PowerToys",
-            r"C:\Program Files\PowerToys\PowerToys.exe",
-        ),
-        (
-            false,
-            4,
-            "OBS Studio",
-            r"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
-        ),
-        (false, 5, "Notion", r"D:\Apps\Notion\Notion.exe"),
-        (
-            false,
-            6,
-            "Spotify",
-            "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
-        ),
-    ]
-    .into_iter()
-    .map(|(checked, index, name, detail)| DiscoverOption {
-        checked,
-        index,
-        name: name.into(),
         detail: detail.into(),
     })
     .collect()
@@ -806,7 +754,6 @@ pub fn demo_data(en: bool) -> PreviewData {
         search_query: "code".into(),
         search_results,
         batch_nodes,
-        discover_items: default_discover_items(en),
         broken_items: default_broken_items(en),
         conversion_scopes,
         picker_apps: default_picker_apps(en),

@@ -54,7 +54,8 @@ flowchart TB
 | `src/app_input.rs` | `winit` event hook, `ScaleFactorChanged` recomputation via `dpi_changed_physical_size` + `inner_size_writer.request_inner_size`, OS dirty-rect consumption, IME composition guard, drag guard, and keyboard shortcuts |
 | `src/app_session.rs` | Protection edge resume, OLE drop-target setup, multi-edge `(id, edge)` visible icon refresh (grid + 24-DIP search), `save_window` tiny work/rect guard, tree pickers, and batch ops |
 | `src/app_settings.rs` | Lazy `SettingsWindow` creation with `initial_child_logical_size` damped pre-sizing, bilingual `notice_items`, tray tooltip fallback, settings sync/validation (including hotkey toggle, middle-click, summon position, edge reveal delay, and rollback), pausing hotkey & mouse hook while recording, and autostart sync |
-| `src/app_tools.rs` | Installed software discovery/import, broken-target checker, and in-place relocation |
+| `src/app_tools.rs` | Broken-target checker and in-place relocation |
+| `src/sections.rs` | Merges entries into per-group sections by top-level group position (`SectionEntries`, `section_entries`) so the main window renders every group at once in a 4-column grid |
 | `src/ui_commands.rs` | Context/More menu snapshot building, command dispatch, and path-conversion preview |
 | `src/i18n.rs` | `Locale::{ZhCn, EnUs}`, lock-free `ACTIVE_LOCALE`, BCP-47 tag parsing, and runtime `t()` helpers |
 | `src/model.rs` | Six `Target` variants, URL normalization, `Entry` (Base64 icons in JSON), 5% UI scale stepping (`UI_SCALE_STEP_PERCENT` / `step_ui_scale_percent`), `Settings` (with `hotkey_enabled`, `summon_position`, `middle_click_summon`, `middle_click_long_press`, `edge_reveal_delay_ms`, and `effective_summon_position()` compatibility with `summon_at_cursor`), and `Export` |
@@ -164,7 +165,7 @@ Data and settings live in `<data_dir>/raptim.db` (`WAL` mode, `synchronous = FUL
 | `collections` | `id`, `parent_id` (self-referencing FK `ON DELETE RESTRICT`), `name`, `position` |
 | `entries` | `id`, `collection_id`, `payload` (entry JSON without icon bytes), `position`, `icon BLOB`, `dup_key TEXT` |
 | `settings` | Single-row config (`id=1`), JSON `Settings` (including `language`, `ui_scale_percent`, `hotkey_enabled`, `summon_position`, `middle_click_summon`, `middle_click_long_press`, `middle_click_scope`, `edge_reveal_delay_ms`); preserves `user_version = 2` / `format_version = 2`, defaults missing fields safely (`effective_summon_position()` preserves backward compatibility with `summon_at_cursor`), and rejects unknown fields |
-| `local_state` | Single-row host state (`id=1`): window geometry, display name, dock edge, `always_on_top`, last group/category; included in SQLite snapshots and preserved locally during restore |
+| `local_state` | Single-row host state (`id=1`): window geometry, display name, dock edge, `always_on_top`, last group; included in SQLite snapshots and preserved locally during restore |
 
 ### Unified `dup_key` & Indexing
 

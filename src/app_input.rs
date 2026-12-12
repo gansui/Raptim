@@ -430,7 +430,7 @@ pub(super) fn bind_main_input(main: &MainWindow, events: EventSink) {
             let alt = key.modifiers.alt_key();
             let super_key = key.modifiers.super_key();
 
-            if ui.get_discover_open() || ui.get_broken_open() {
+            if ui.get_broken_open() {
                 if key.logical == &Key::Named(NamedKey::Escape) {
                     ui.invoke_escape();
                     return true;
@@ -628,31 +628,45 @@ pub(super) fn bind_main_input(main: &MainWindow, events: EventSink) {
                 } else {
                     (ui.get_grid_columns().max(1)) as usize
                 };
+                let spans: Vec<usize> = ui
+                    .get_section_spans()
+                    .iter()
+                    .map(|n| n.max(0) as usize)
+                    .collect();
                 let current = (0..count).find(|i| {
                     items
                         .row_data(*i)
                         .is_some_and(|item| item.id == ui.get_selected_id())
                 });
-                let next = match key.logical {
-                    Key::Named(NamedKey::ArrowRight) => {
-                        current.map_or(0, |i| (i + 1).min(count - 1))
-                    }
-                    Key::Named(NamedKey::ArrowLeft) => {
-                        current.map_or(count - 1, |i| i.saturating_sub(1))
-                    }
-                    Key::Named(NamedKey::ArrowDown) => {
-                        current.map_or(0, |i| (i + cols).min(count - 1))
-                    }
-                    Key::Named(NamedKey::ArrowUp) => {
-                        current.map_or(count - 1, |i| if i >= cols { i - cols } else { i })
-                    }
-                    Key::Named(NamedKey::Home) => 0,
-                    _ => count - 1,
+                let nav_key = match key.logical {
+                    Key::Named(NamedKey::ArrowRight) => raptim::session::NavKey::Right,
+                    Key::Named(NamedKey::ArrowLeft) => raptim::session::NavKey::Left,
+                    Key::Named(NamedKey::ArrowDown) => raptim::session::NavKey::Down,
+                    Key::Named(NamedKey::ArrowUp) => raptim::session::NavKey::Up,
+                    Key::Named(NamedKey::Home) => raptim::session::NavKey::Home,
+                    _ => raptim::session::NavKey::End,
                 };
+                let next = raptim::session::nav_target(&spans, current.unwrap_or(0), cols, nav_key);
                 if let Some(item) = items.row_data(next) {
                     ui.set_keyboard_focus(true);
                     ui.set_selected_id(item.id);
-                    ui.invoke_reveal_grid_row((next / cols) as i32);
+                    let mut base = 0usize;
+                    let mut section = spans.len().saturating_sub(1);
+                    for (index, len) in spans.iter().enumerate() {
+                        if next < base + len {
+                            section = index;
+                            break;
+                        }
+                        base += len;
+                    }
+                    let local = next.saturating_sub(base);
+                    let group_id = ui
+                        .get_sections()
+                        .row_data(section)
+                        .map(|s| s.id)
+                        .unwrap_or(-1);
+                    ui.set_reveal_group(group_id);
+                    ui.set_reveal_row((local / cols) as i32);
                 }
                 return true;
             }

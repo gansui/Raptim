@@ -56,7 +56,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     <td width="50%" valign="top">
       <strong>🗂️ Groups &amp; Flexible Views</strong><br />
       <sub><code>GRID · LIST · COMPACT</code></sub><br /><br />
-      Two-level groups and categories with drag-and-drop reordering and cross-group moves, supporting Small/Medium/Large icon grids, a two-line standard list, and a single-line compact list.
+      All groups side by side (up to 8, 4 per row) with drag-and-drop reordering, in-group sorting, and cross-group moves, supporting Small/Medium/Large icon grids, a two-line standard list, and a single-line compact list.
     </td>
     <td width="50%" valign="top">
       <strong>🔍 Instant Search &amp; Full Keyboard Flow</strong><br />
@@ -68,7 +68,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     <td width="50%" valign="top">
       <strong>📥 Easy Import &amp; Batch Maintenance</strong><br />
       <sub><code>DRAG-DROP · BATCH</code></sub><br /><br />
-      Drag and drop local files or browser URLs, scan Start Menu and Store apps, bulk move/copy/delete items, audit broken targets with in-place relocation, and batch-convert paths between relative and absolute.
+      Drag and drop local files, browser URLs, or desktop shortcuts straight into a group, bulk move/copy/delete items, audit broken targets with in-place relocation, and batch-convert paths between relative and absolute.
     </td>
     <td width="50%" valign="top">
       <strong>📌 Edge Auto-Hide &amp; Flexible Summon</strong><br />
@@ -96,7 +96,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
   <tr>
     <td width="50%" align="center">
       <strong>Main Window · Grid View</strong><br />
-      <sub>Top group tabs, category sidebar, and multi-column icon grid</sub><br /><br />
+      <sub>Side-by-side group cards and a multi-column icon grid</sub><br /><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/previews/en/dark/main-grid.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/previews/en/light/main-grid.png" />
@@ -105,7 +105,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     </td>
     <td width="50%" align="center">
       <strong>Main Window · Live Search</strong><br />
-      <sub>All / Group / Category scopes with multi-keyword and Pinyin matching</sub><br /><br />
+      <sub>Multi-keyword, Pinyin, and initials matching across all groups</sub><br /><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/previews/en/dark/main-search.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/previews/en/light/main-search.png" />
@@ -114,16 +114,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <strong>Scan &amp; Import Installed Apps</strong><br />
-      <sub>Background scan of Start Menu and Store/UWP apps with batch import</sub><br /><br />
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/previews/en/dark/main-discover.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/previews/en/light/main-discover.png" />
-        <img src="docs/previews/en/light/main-discover.png" alt="Scan and import installed apps" width="320" />
-      </picture>
-    </td>
-    <td width="50%" align="center">
+    <td width="100%" align="center">
       <strong>Item Editor</strong><br />
       <sub>Programs, files, folders, URLs, shortcuts, and App AUMIDs</sub><br /><br />
       <picture>

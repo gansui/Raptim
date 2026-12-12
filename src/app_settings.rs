@@ -244,9 +244,6 @@ impl App {
         self.main.set_icon_size(i32::from(self.settings.icon_size));
         self.main.set_list_view(self.settings.list_view);
         self.main.set_compact_list(self.settings.compact_list);
-        self.main.set_hover_switch(self.settings.hover_switch);
-        self.main
-            .set_hover_delay(self.settings.hover_delay_ms as i32);
         self.sync_edge_ui();
         let tooltip = if self.settings.hotkey_enabled {
             format!("Raptim · {}", self.settings.hotkey)
@@ -288,8 +285,6 @@ impl App {
         ui.set_edge_strip_width(self.settings.edge_strip_width_px as i32);
         ui.set_edge_collapse_delay(self.settings.edge_collapse_delay_ms as i32);
         ui.set_hide_on_focus_loss(self.settings.hide_on_focus_loss);
-        ui.set_hover_switch(self.settings.hover_switch);
-        ui.set_hover_delay(self.settings.hover_delay_ms as i32);
         ui.set_relative_paths(self.settings.relative_paths);
         ui.set_hide_after_launch(self.settings.hide_after_launch);
         ui.set_launch_on_cursor_screen(self.settings.launch_on_cursor_screen);
@@ -329,8 +324,6 @@ impl App {
         draft.edge_reveal_delay_ms = ui.get_edge_reveal_delay().max(0) as u32;
         draft.edge_collapse_delay_ms = ui.get_edge_collapse_delay() as u32;
         draft.hide_on_focus_loss = ui.get_hide_on_focus_loss();
-        draft.hover_switch = ui.get_hover_switch();
-        draft.hover_delay_ms = ui.get_hover_delay() as u32;
         draft.relative_paths = ui.get_relative_paths();
         draft.hide_after_launch = ui.get_hide_after_launch();
         draft.launch_on_cursor_screen = ui.get_launch_on_cursor_screen();

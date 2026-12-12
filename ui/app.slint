@@ -6,9 +6,9 @@ import { AppWindow, TitleBar, IconButton, Theme, I18n, SettingRow, SettingsSecti
 export struct NavItem { id: int, name: string }
 export struct ScopeNode { id: int, label: string, depth: int, state: int }
 export struct Item { checked: bool, id: int, name: string, detail: string, tooltip-path: string, tooltip-notes: string, kind: int, icon: image, drag-icon: image }
+export struct Section { id: int, name: string, items: [Item] }
 export struct DestinationNode { id: int, parent: int, name: string, expanded: bool }
 export struct AppOption { name: string, aumid: string }
-export struct DiscoverOption { checked: bool, index: int, name: string, detail: string }
 export struct BrokenOption { id: int, name: string, target: string, reason: string, relocatable: bool }
 export struct NoticeItem { name: string, version: string, license: string, detail: string }
 
@@ -78,7 +78,7 @@ component Tile inherits Rectangle {
     callback edit;
     callback open-menu;
     pure callback make-drag() -> data-transfer;
-    callback can-drop(data-transfer) -> bool;
+    callback can-drop(data-transfer, int) -> bool;
     callback drop-before(data-transfer, bool) -> bool;
     property <bool> insert-after;
     property <color> kind-tint: item.kind == 2 ? #b68422 : item.kind == 3 ? #278879 : item.kind == 5 ? #8065b9 : Palette.accent-background;
@@ -100,7 +100,7 @@ component Tile inherits Rectangle {
         animate background, border-color, opacity { duration: 120ms; easing: ease-out; }
         drop := DropArea {
         enabled: root.sortable;
-        can-drop(event) => { root.insert-after = root.list-mode ? event.position.y > self.height / 2 : event.position.x > self.width / 2; return root.can-drop(event.data) ? DragAction.move : DragAction.none; }
+        can-drop(event) => { root.insert-after = root.list-mode ? event.position.y > self.height / 2 : event.position.x > self.width / 2; return root.can-drop(event.data, root.item.id) ? DragAction.move : DragAction.none; }
         dropped(event) => { return root.drop-before(event.data,root.list-mode ? event.position.y > self.height / 2 : event.position.x > self.width / 2) ? DragAction.move : DragAction.none; }
         tile-drag := DragArea {
             enabled: !root.search-result && root.sortable;
@@ -160,7 +160,6 @@ component Tile inherits Rectangle {
                     }
                 }
                 touch := TouchArea {
-                    Tooltip { HintSurface { title: root.item.name; detail: root.item.tooltip-path; notes: root.item.tooltip-notes; } }
                     clicked => { key.focus(); root.select(); if root.batch-mode || !root.double-click { root.launch(); } }
                     double-clicked => { if !root.batch-mode && root.double-click { root.launch(); } }
                     pointer-event(event) => {
@@ -186,60 +185,136 @@ component Tile inherits Rectangle {
     }
 }
 
-component NavNode inherits Rectangle {
-    in property <NavItem> node;
-    in property <length> external-x: -1px;
-    in property <length> external-y: -1px;
-    in property <bool> external-drag;
-    callback external-hit(int);
-    property <bool> external-inside: external-drag && external-x >= self.absolute-position.x && external-x < self.absolute-position.x + self.width && external-y >= self.absolute-position.y && external-y < self.absolute-position.y + self.height;
-    changed external-inside => { root.external-hit(self.external-inside ? root.node.id : -root.node.id); }
+// 同屏并列视图里的单个分组卡片：标题 + 组内独立滚动的条目网格。
+component SectionView inherits Rectangle {
+    in property <Section> section;
+    in property <bool> list-view;
+    in property <bool> compact-list;
+    in property <int> icon-size: 1;
+    in property <bool> double-click;
+    in property <bool> batch-mode;
+    in property <bool> busy;
+    in property <int> inline-kind;
+    in property <int> selected-id;
+    in property <bool> keyboard-focus;
+    in property <int> reveal-group;
+    in property <int> reveal-row;
+    in-out property <int> external-group;
+    in property <length> external-x;
+    in property <length> external-y;
+    in property <bool> drop-hover;
+    callback activate-group(int);
+    callback group-menu(int);
+    callback launch-item(int);
+    callback select-item(int);
+    callback edit-item(int);
+    callback menu-item(int);
+    pure callback make-drag(int) -> data-transfer;
+    callback can-drop(data-transfer, int) -> bool;
+    callback drop-before(data-transfer, int, bool) -> bool;
+    callback can-drop-group(data-transfer, int) -> bool;
+    callback drop-into-group(data-transfer, int) -> bool;
 
-    in property <bool> active;
-    in property <bool> group;
-    in property <bool> hover-switch;
-    in property <int> hover-delay;
-    callback select;
-    callback open-menu;
-    callback action(int, int);
-    pure callback drag-data() -> data-transfer;
-    callback can-drop(data-transfer) -> bool;
-    callback drop-data(data-transfer, bool) -> bool;
-    property <bool> insert-after;
-    preferred-width: max(52px, nav-label.preferred-width + 16px);
-    preferred-height: max(28px, nav-label.preferred-height + 8px);
-    accessible-role: button; accessible-label: node.name; accessible-action-default => { root.select(); }
-    forward-focus: nav-focus;
-    Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        border-radius: Theme.radius-md;
-        background: root.active || root.external-inside ? Theme.selection : hit.has-hover ? Theme.hover : transparent;
-        animate background { duration: 120ms; easing: ease-out; }
-        if root.active: Rectangle { x: root.group ? 8px : 0px; y: root.group ? parent.height - 2.5px : 6px; width: root.group ? parent.width - 16px : 3px; height: root.group ? 2.5px : 16px; border-radius: 2px; background: Palette.accent-background; }
-        DropArea {
-        can-drop(event) => { root.insert-after = root.group ? event.position.x > self.width / 2 : event.position.y > self.height / 2; return root.can-drop(event.data) ? DragAction.move : DragAction.none; }
-        dropped(event) => { return root.drop-data(event.data,root.insert-after) ? DragAction.move : DragAction.none; }
-        Timer { running: parent.has-drag && !root.active; interval: 350ms; triggered => { root.select(); } }
-        if self.has-drag: Rectangle { x: root.group && root.insert-after ? parent.width - 2px : 0px; y: !root.group && root.insert-after ? parent.height - 2px : 0px; width: root.group ? 2px : parent.width; height: root.group ? parent.height : 2px; background: Palette.accent-background; }
-        DragArea { enabled: root.node.id > 0; allow-move: true; data: root.drag-data();
-            Rectangle {
+    property <int> columns: root.list-view ? 1 : 2;
+    property <int> rows: ceil(root.section.items.length / max(1, root.columns));
+    property <length> row-height: root.list-view ? (root.compact-list ? 30px : 48px) : root.icon-size == 0 ? 78px : root.icon-size == 2 ? 106px : 92px;
+    property <length> col-gap: root.list-view ? 0px : 4px;
+    property <length> cell-width: max(0px, (self.width - root.col-gap * (max(1, root.columns) - 1)) / max(1, root.columns));
+    property <length> header-height: 32px;
+    vertical-stretch: 1;
+    horizontal-stretch: 1;
+    clip: true;
+    background: Theme.elevated;
+    border-width: root.drop-hover && root.external-group == root.section.id ? 2px : Theme.hairline;
+    border-color: root.drop-hover && root.external-group == root.section.id ? Palette.accent-background : Theme.stroke;
+    border-radius: Theme.radius-md;
 
-                nav-label := Text { x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - 8px; text: root.node.name; color: root.active ? Palette.accent-background : Palette.foreground; font-size: 13px; horizontal-alignment: root.group ? center : left; vertical-alignment: center; wrap: root.group ? no-wrap : word-wrap; }
-                nav-focus := FocusScope { key-pressed(event) => { if event.text == Key.Return { root.select(); return accept; } if event.text == Key.F2 && root.node.id > 0 { root.action(2, 0); return accept; } return reject; } }
-                hit := TouchArea { clicked => { nav-focus.focus(); root.select(); } pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.open-menu(); } } }
-                Timer { running: root.hover-switch && hit.has-hover && !root.active; interval: root.hover-delay * 1ms; triggered => { root.select(); } }
+    DropArea {
+        width: 100%; height: 100%;
+        can-drop(event) => { return root.can-drop-group(event.data, root.section.id) ? DragAction.move : DragAction.none; }
+        dropped(event) => { return root.drop-into-group(event.data, root.section.id) ? DragAction.move : DragAction.none; }
+    }
+
+    VerticalLayout {
+        padding: 0px; spacing: 0px;
+        header := Rectangle {
+            width: parent.width; height: root.header-height;
+            background: header-hit.has-hover ? Theme.hover : transparent;
+            animate background { duration: 120ms; easing: ease-out; }
+            Text { x: 8px; width: parent.width - 48px; height: parent.height; text: root.section.name; color: Palette.foreground; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+            Text { x: parent.width - 40px; width: 32px; height: parent.height; text: root.section.items.length; color: Palette.alternate-foreground; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+            header-hit := TouchArea {
+                clicked => { root.activate-group(root.section.id); }
+                pointer-event(event) => { if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.group-menu(root.section.id); } }
             }
         }
+        body := ScrollView {
+            vertical-stretch: 1;
+            content-width: body.visible-width;
+            grid := Rectangle {
+                width: body.visible-width;
+                height: max(root.rows * root.row-height, 1px);
+                if root.section.items.length == 0: Text {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: root.row-height;
+                    text: I18n.en ? "No items" : "暂无项目";
+                    color: Palette.alternate-foreground;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                for row in root.rows: Rectangle {
+                    y: row * root.row-height;
+                    width: parent.width; height: root.row-height;
+                    for col in max(0, min(root.columns, root.section.items.length - row * root.columns)): Tile {
+                        property <Item> entry: root.section.items[row * root.columns + col];
+                        item: self.entry;
+                        batch-mode: root.batch-mode; list-mode: root.list-view; compact-list: root.compact-list;
+                        icon-size: root.icon-size == 0 ? 26px : root.icon-size == 2 ? 44px : 34px;
+                        double-click: root.double-click;
+                        selected: root.selected-id == self.entry.id;
+                        keyboard-focused: root.keyboard-focus;
+                        sortable: !root.busy && root.inline-kind == 0;
+                        x: col * (root.cell-width + root.col-gap);
+                        y: 0px;
+                        width: root.cell-width;
+                        height: root.row-height - (root.list-view && root.compact-list ? 2px : 4px);
+                        launch => { root.launch-item(self.entry.id); }
+                        select => { root.select-item(self.entry.id); }
+                        edit => { root.edit-item(self.entry.id); }
+                        open-menu => { root.menu-item(self.entry.id); }
+                        make-drag => { return root.make-drag(self.entry.id); }
+                        can-drop(data, id) => { return root.can-drop(data, id); }
+                        drop-before(data,after) => { return root.drop-before(data,self.entry.id,after); }
+                    }
+                }
+            }
         }
     }
 
+    function reveal-at() {
+        if root.section.id != root.reveal-group || root.reveal-row < 0 { return; }
+        let target = root.reveal-row * root.row-height;
+        if target < -body.content-y {
+            body.content-y = max(body.visible-height - body.content-height, -target);
+        } else if target + root.row-height > -body.content-y + body.visible-height {
+            body.content-y = max(body.visible-height - body.content-height, body.visible-height - (target + root.row-height));
+        }
+    }
+    changed reveal-group => { root.reveal-at(); }
+    changed reveal-row => { root.reveal-at(); }
+    function external-hit() -> bool {
+        return root.drop-hover
+            && root.external-x >= self.absolute-position.x
+            && root.external-x < self.absolute-position.x + self.width
+            && root.external-y >= self.absolute-position.y
+            && root.external-y < self.absolute-position.y + self.height;
+    }
+    changed external-x => { if root.external-hit() { root.external-group = root.section.id; } }
+    changed external-y => { if root.external-hit() { root.external-group = root.section.id; } }
+    changed drop-hover => { if root.external-hit() { root.external-group = root.section.id; } }
 }
 
-/// Expandable group / category tree shared by the batch organizer and the project editor, so the
-/// two cannot drift apart in indentation, focus ring or keyboard behaviour.
 component NavTree inherits Rectangle {
     in property <[DestinationNode]> nodes;
     in property <int> selected;
@@ -294,25 +369,25 @@ export component MainWindow inherits AppWindow {
     inset-right: root.dock-edge == 1 ? root.dock-overhang : 0px;
     inset-top: root.dock-edge == 2 ? root.dock-overhang : 0px;
     title: "Raptim";
-    preferred-width: 396px; preferred-height: 540px;
-    min-width: 320px; min-height: 360px;
-    in property <[NavItem]> groups;
-    in property <[NavItem]> categories;
+    preferred-width: 640px; preferred-height: 540px;
+    min-width: 480px; min-height: 360px;
+    in property <[Section]> sections;
+    in property <[int]> section-spans;
     in property <bool> double-click;
     in property <bool> type-to-search;
     in property <int> icon-size: 1;
     in property <bool> list-view;
     in property <bool> compact-list;
     callback view-change(int);
-    in property <bool> hover-switch;
-    in property <int> hover-delay: 350;
     in-out property <bool> keyboard-focus;
-    out property <int> grid-columns: content.columns;
+    out property <int> grid-columns: root.list-view ? 1 : 2;
     callback pin-changed;
     callback drag-start;
     callback convert-path(int, bool);
     in property <[Item]> items;
-    in-out property <length> grid-scroll <=> content.content-y;
+    in-out property <length> grid-scroll;
+    in property <int> reveal-group: -1;
+    in property <int> reveal-row: -1;
     in-out property <int> search-scope;
     callback search-scope-changed;
     in-out property <bool> batch-mode;
@@ -338,8 +413,9 @@ export component MainWindow inherits AppWindow {
     callback interaction-changed;
     changed interacting => { root.interaction-changed(); }
     changed search-open => { root.interaction-changed(); }
-    out property <int> grid-first: max(0, floor(-content.content-y / content.row-height) - 1) * content.columns;
-    out property <int> grid-visible-count: (ceil(content.visible-height / content.row-height) + 3) * content.columns;
+    property <length> view-row-height: root.list-view ? (root.compact-list ? 30px : 48px) : root.icon-size == 0 ? 78px : root.icon-size == 2 ? 106px : 92px;
+    out property <int> grid-first: 0;
+    out property <int> grid-visible-count: root.items.length;
     out property <int> search-first: max(0, floor(-search-results.content-y / search-results.row-height) - 1);
     out property <int> search-visible-count: ceil(search-results.visible-height / search-results.row-height) + 3;
     changed grid-first => { root.viewport-changed(); }
@@ -357,13 +433,15 @@ export component MainWindow inherits AppWindow {
     in-out property <bool> drop-hover;
     in-out property <length> external-x: -1px;
     in-out property <length> external-y: -1px;
-    in-out property <int> external-category;
+    in-out property <int> external-group: 0;
+    changed drop-hover => { if !self.drop-hover { self.external-group = 0; } }
 
     in property <bool> busy;
     out property <bool> search-focused: search-input.has-focus;
     callback search();
     callback choose-group(int);
     callback choose-category(int);
+    callback entry-focused(int);
     callback launch(int);
     callback edit(int);
     callback native-menu(int, int);
@@ -407,17 +485,6 @@ export component MainWindow inherits AppWindow {
     in-out property <bool> delete-discard;
     in-out property <bool> more-open;
     in-out property <bool> relocate-open;
-    in-out property <bool> discover-open;
-    in property <bool> discover-loading;
-    in-out property <string> discover-filter;
-    in property <[DiscoverOption]> discover-items;
-    in property <int> discover-selected-count;
-    in property <string> discover-target-name;
-    callback discover-apps;
-    callback discover-refilter;
-    callback discover-toggle(int);
-    callback discover-all(bool);
-    callback discover-import;
     callback panel-closed(int);
     in-out property <bool> broken-open;
     in property <bool> broken-loading;
@@ -434,8 +501,7 @@ export component MainWindow inherits AppWindow {
     in property <string> relocate-message;
     function show-more() { root.native-menu(0,0); }
 
-    out property <bool> interacting: root.batch-mode || root.more-open || root.search-open || root.conversion-open || root.collection-delete || root.confirm-delete || root.relocate-open || root.discover-open || root.broken-open;
-    changed discover-open => { if !root.discover-open { root.panel-closed(0); } }
+    out property <bool> interacting: root.batch-mode || root.more-open || root.search-open || root.conversion-open || root.collection-delete || root.confirm-delete || root.relocate-open || root.broken-open;
     changed broken-open => { if !root.broken-open { root.panel-closed(1); } }
     changed conversion-open => { if !root.conversion-open { root.panel-closed(2); } }
     function dismiss-search() { root.search-open = false; root.query = ""; root.search(); root.restore-grid-focus(); }
@@ -445,15 +511,8 @@ export component MainWindow inherits AppWindow {
             search-results.content-y = min(0px, search-results.visible-height - (index + 1) * search-results.row-height);
         }
     }
-    public function reveal-grid-row(row: int) {
-        if row * content.row-height < -content.content-y { content.content-y = -row * content.row-height; }
-        else if (row + 1) * content.row-height > -content.content-y + content.visible-height {
-            content.content-y = min(0px, content.visible-height - (row + 1) * content.row-height);
-        }
-    }
     public function restore-grid-focus() { root.selected-id = root.saved-selection; grid-focus.focus(); }
     public function focus-browser() { if root.search-open { search-input.focus(); } else { grid-focus.focus(); } }
-    public function focus-discover-filter() { discover-filter-input.focus(); discover-filter-input.select-all(); }
     public function start-type-search(ch: string) {
         if !root.search-open { root.saved-selection = root.selected-id; }
         root.search-open = true;
@@ -470,8 +529,10 @@ export component MainWindow inherits AppWindow {
     callback flush-events;
     callback relocate;
     pure callback make-drag(int) -> data-transfer;
-    callback can-drop(data-transfer) -> bool;
+    callback can-drop(data-transfer, int) -> bool;
     callback drop-before(data-transfer, int, bool) -> bool;
+    callback can-drop-group(data-transfer, int) -> bool;
+    callback drop-into-group(data-transfer, int) -> bool;
     public function focus-search() { if !root.search-open { root.saved-selection = root.selected-id; } root.search-open = true; search-input.focus(); search-input.select-all(); }
     function clear-search() { root.query = ""; root.search(); search-input.focus(); }
     function submit-search() { if root.results.length > 0 { root.launch(root.selected-id != 0 ? root.selected-id : root.results[0].id); } }
@@ -492,7 +553,6 @@ export component MainWindow inherits AppWindow {
             if !root.search-open: IconButton { icon: @image-url("icons/search.svg"); label: I18n.en ? "Search · Ctrl+F" : "搜索 · Ctrl+F"; clicked => { root.focus-search(); } }
             Rectangle { visible: root.search-open; horizontal-stretch: 1; min-width: root.search-open ? 204px : 0px;
                 HorizontalLayout { spacing: 4px;
-                    SettingsSelect { width: 104px; popup-min-width: 112px; viewport-height: root.height; horizontal-stretch: 0; model: I18n.en ? ["All", "Group", "Category"] : ["全部", "当前分组", "当前分类"]; current-index <=> root.search-scope; accessible-name: I18n.en ? "Search scope" : "搜索范围"; selected(_) => { root.search-scope-changed(); } }
                     search-input := LineEdit { enabled: !root.batch-confirm; min-width: 64px; height: 28px; text <=> root.query; placeholder-text: I18n.en ? "Search items" : "搜索项目"; accessible-label: I18n.en ? "Search saved items" : "搜索已收录项目"; edited(_) => { root.search(); } accepted => { if !root.composing { root.submit-search(); } } }
                     IconButton { icon: @image-url("icons/close.svg"); label: root.query == "" ? (I18n.en ? "Close search" : "关闭搜索") : (I18n.en ? "Clear search" : "清空搜索"); clicked => { if root.query == "" { root.dismiss-search(); } else { root.clear-search(); } } }
                 }
@@ -504,93 +564,48 @@ export component MainWindow inherits AppWindow {
             IconButton { icon: @image-url("icons/close.svg"); label: I18n.en ? "Close" : "关闭"; danger: true; clicked => { root.request-hide(); } }
             }
         }
-        // Groups share the title surface; categories occupy the vertical rail.
-        Rectangle { height: 34px; background: Theme.canvas;
-            HorizontalLayout { padding-left: 8px; padding-right: 6px; padding-bottom: 4px; spacing: 4px;
-                group-tabs := ScrollView {
-                    content-width: max(self.visible-width, group-row.preferred-width);
-                    content-height: 28px;
-                    group-row := HorizontalLayout { spacing: 4px; alignment: start;
-                    for group in root.groups: NavNode {
-                        horizontal-stretch: 0; height: 28px;
-                        node: group; group: true; active: root.group-id == group.id;
-                        changed active => { if self.active { group-tabs.content-x = min(0px, max(group-tabs.visible-width - group-tabs.content-width, -self.x)); } }
-                        hover-switch: root.hover-switch && !root.interacting; hover-delay: root.hover-delay;
-                        select => { root.choose-group(group.id); }
-                        action(kind,target) => { root.collection-action(group.id,kind,target); }
-                        drag-data => { return root.nav-drag(group.id); }
-                        can-drop(data) => { return root.nav-can-drop(data,group.id); }
-                        drop-data(data,after) => { return root.nav-drop(data,group.id,after); }
-                        open-menu => { root.native-menu(2,group.id); }
-                    }
-                    }
-                }
-                IconButton { icon: @image-url("icons/add.svg"); label: I18n.en ? "New group" : "新建分组"; clicked => { root.collection-action(0,0,0); } }
-            }
-        }
-        Rectangle { height: Theme.hairline; background: Theme.stroke; }
+        // 分组以最多四列并列显示，每组在自己的卡片内独立滚动。
         HorizontalLayout { spacing: 0px;
-            Rectangle { width: 76px; background: Theme.navigation;
-                VerticalLayout { padding: 4px; spacing: 2px;
-                    category-scroll := ScrollView { content-width: self.visible-width;
-                        // Flickable does not compute content-height for `for` loops, so bind it
-                        // explicitly: this is the scroll range of the rail.
-                        content-height: category-list.preferred-height;
-                        category-list := VerticalLayout { spacing: 2px; alignment: start;
-                            for category in root.categories: NavNode {
-                                external-x: root.external-x; external-y: root.external-y; external-drag: root.drop-hover && root.external-y >= category-scroll.absolute-position.y && root.external-y < category-scroll.absolute-position.y + category-scroll.height;
-                                external-hit(id) => { if id > 0 { root.external-category = id; } else if root.external-category == -id { root.external-category = 0; } }
-                                node: category; active: root.category-id == category.id;
-                                hover-switch: root.hover-switch && !root.interacting; hover-delay: root.hover-delay;
-                                select => { root.choose-category(category.id); }
-                                action(kind,target) => { root.collection-action(category.id,kind,target); }
-                                drag-data => { return root.nav-drag(category.id); }
-                                can-drop(data) => { return root.nav-can-drop(data,category.id); }
-                                drop-data(data,after) => { return root.nav-drop(data,category.id,after); }
-                                open-menu => { root.native-menu(3,category.id); }
-                            }
-                        }
-                    }
-                    IconButton { icon: @image-url("icons/add.svg"); label: I18n.en ? "New category" : "新建子分类"; clicked => { root.collection-action(0,1,0); } }
-                }
-            }
-            Rectangle { width: Theme.hairline; horizontal-stretch: 0; background: Theme.subtle-stroke; }
             Rectangle { background: Theme.surface;
                 VerticalLayout { padding: 8px; spacing: 6px;
-                    Rectangle {
-                        TouchArea { pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.native-menu(4,root.category-id); } } }
-                        content := ListView {
-                            content-width: self.visible-width;
-                            property <int> columns: root.list-view ? 1 : max(2, min(root.icon-size == 0 ? 5 : root.icon-size == 2 ? 3 : 4, floor(self.visible-width / (root.icon-size == 0 ? 52px : root.icon-size == 2 ? 84px : 66px))));
-                            property <length> col-gap: root.list-view ? 0px : 4px;
-                            property <length> cell-width: max(0px, (self.visible-width - self.col-gap * (self.columns - 1)) / self.columns);
-                            property <length> row-height: root.list-view ? (root.compact-list ? 30px : 48px) : root.icon-size == 0 ? 78px : root.icon-size == 2 ? 106px : 92px;
-                            for row in ceil(root.items.length / content.columns) + (root.batch-mode && root.items.length > 0 ? ceil(48px / content.row-height) : 0): Rectangle {
-                            height: content.row-height;
-                            for col in max(0, min(content.columns, root.items.length - row * content.columns)): Tile {
-                                property <int> item-index: row * content.columns + col;
-                                property <Item> entry: root.items[self.item-index];
-                                item: self.entry; batch-mode: root.batch-mode; list-mode: root.list-view; compact-list: root.compact-list; icon-size: root.icon-size == 0 ? 26px : root.icon-size == 2 ? 44px : 34px; double-click: root.double-click;
-                                selected: root.selected-id == self.entry.id; keyboard-focused: root.keyboard-focus; sortable: !root.busy && !root.batch-mode && root.inline-kind == 0;
-                                x: col * (content.cell-width + content.col-gap);
-                                y: 0px;
-                                width: content.cell-width; height: content.row-height - (root.list-view && root.compact-list ? 2px : 4px);
-                                launch => { if !root.busy { root.launch(self.entry.id); } }
-                                select => { root.keyboard-focus = false; root.selected-id = self.entry.id; }
-                                edit => { root.edit(self.entry.id); } open-menu => { root.native-menu(1,self.entry.id); }
-                                make-drag => { return root.make-drag(self.entry.id); }
-                                can-drop(data) => { return root.can-drop(data); } drop-before(data,after) => { return root.drop-before(data,self.entry.id,after); }
-                            }
-                            }
+                    if root.sections.length == 0: VerticalLayout { vertical-stretch: 1; alignment: center; spacing: 12px;
+                        Text { text: I18n.en ? "No items yet" : "还没有项目"; color: Palette.alternate-foreground; horizontal-alignment: center; }
+                        Text { text: I18n.en ? "You can also drop files, shortcuts, or URLs here" : "也可以直接拖入文件、快捷方式或网址"; color: Palette.alternate-foreground; font-size: 12px; horizontal-alignment: center; }
+                        HorizontalLayout { alignment: center; spacing: 8px;
+                            Button { text: I18n.en ? "Add item" : "添加项目"; clicked => { root.add(); } }
                         }
-                            if root.items.length == 0: VerticalLayout { width: parent.width; height: 220px; alignment: center; spacing: 12px;
-                                Text { text: I18n.en ? "No items yet" : "还没有项目"; color: Palette.alternate-foreground; horizontal-alignment: center; }
-                                Text { text: I18n.en ? "You can also drop files, shortcuts, or URLs here" : "也可以直接拖入文件、快捷方式或网址"; color: Palette.alternate-foreground; font-size: 12px; horizontal-alignment: center; }
-                                HorizontalLayout { alignment: center; spacing: 8px;
-                                    Button { text: I18n.en ? "Add item" : "添加项目"; clicked => { root.add(); } }
-                                    Button { text: I18n.en ? "Scan & import" : "扫描导入"; clicked => { root.discover-apps(); } }
+                    }
+                    if root.sections.length > 0: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 8px;
+                        for row-index in (root.sections.length + 3) / 4: HorizontalLayout {
+                            vertical-stretch: 1;
+                            spacing: 8px;
+                            for col-index in 4: Rectangle {
+                                horizontal-stretch: 1;
+                                if row-index * 4 + col-index < root.sections.length: SectionView {
+                                    width: 100%; height: 100%;
+                                    section: root.sections[row-index * 4 + col-index];
+                                    list-view: root.list-view; compact-list: root.compact-list; icon-size: root.icon-size;
+                                    double-click: root.double-click; batch-mode: root.batch-mode; busy: root.busy;
+                                    inline-kind: root.inline-kind; selected-id: root.selected-id; keyboard-focus: root.keyboard-focus;
+                                    reveal-group: root.reveal-group; reveal-row: root.reveal-row;
+                                    external-group <=> root.external-group;
+                                    external-x: root.external-x; external-y: root.external-y; drop-hover: root.drop-hover;
+                                    activate-group(id) => { root.choose-group(id); }
+                                    group-menu(id) => { root.native-menu(2,id); }
+                                    launch-item(id) => { root.entry-focused(id); if !root.busy { root.launch(id); } }
+                                    select-item(id) => { root.keyboard-focus = false; root.selected-id = id; root.entry-focused(id); }
+                                    edit-item(id) => { root.edit(id); }
+                                    menu-item(id) => { root.native-menu(1,id); }
+                                    make-drag(id) => { return root.make-drag(id); }
+                                    can-drop(data, id) => { return root.can-drop(data, id); }
+                                    drop-before(data,id,after) => { return root.drop-before(data,id,after); }
+                                    can-drop-group(data, id) => { return root.can-drop-group(data, id); }
+                                    drop-into-group(data,id) => { return root.drop-into-group(data,id); }
                                 }
                             }
+                        }
                     }
                 }
             }
@@ -809,65 +824,6 @@ export component MainWindow inherits AppWindow {
             }
         }
     }
-    // `visible:` rather than `if`, so `focus-discover-filter` can reach `discover-filter-input`.
-    Rectangle {
-        visible: root.discover-open || self.opacity > 0.01;
-        opacity: root.discover-open ? 1 : 0;
-        animate opacity { duration: 150ms; easing: ease-out; }
-        background: Theme.scrim;
-        TouchArea { enabled: root.discover-open; clicked => { root.discover-open = false; root.focus-browser(); } }
-        Rectangle {
-            x: 10px; y: root.discover-open ? 38px : 46px; width: parent.width - 20px; height: parent.height - 46px;
-            animate y { duration: 150ms; easing: ease-out; }
-            background: Theme.elevated; border-width: Theme.hairline; border-color: Theme.stroke; border-radius: Theme.radius-lg;
-            TouchArea { }
-            VerticalLayout { padding: 10px; spacing: 8px;
-                Text { text: I18n.en ? "Scan & import installed apps" : "扫描导入已安装软件"; font-size: 14px; font-weight: 600; color: Palette.foreground; }
-                Text { text: (I18n.en ? "Destination: " : "导入目标：") + root.discover-target-name; color: Palette.alternate-foreground; font-size: 12px; overflow: elide; }
-                discover-filter-input := LineEdit { text <=> root.discover-filter; placeholder-text: I18n.en ? "Filter by name or path" : "按名称或路径筛选"; accessible-label: I18n.en ? "Filter apps" : "筛选软件"; edited => { root.discover-refilter(); } }
-                HorizontalLayout { spacing: 8px; alignment: start;
-                    Button { text: I18n.en ? "Select all" : "全选"; enabled: !root.discover-loading && root.discover-items.length > 0; clicked => { root.discover-all(true); } }
-                    Button { text: I18n.en ? "Select none" : "全不选"; enabled: !root.discover-loading && root.discover-items.length > 0; clicked => { root.discover-all(false); } }
-                    Text { text: root.discover-loading ? (I18n.en ? "Scanning Start Menu and installed apps…" : "正在扫描开始菜单与应用列表…") : (I18n.en ? "Selected " : "已选 ") + root.discover-selected-count + (I18n.en ? " · Shown " : " · 当前显示 ") + root.discover-items.length; color: Palette.alternate-foreground; vertical-alignment: center; font-size: 12px; }
-                }
-                ListView { vertical-stretch: 1;
-                    for option in root.discover-items: Rectangle {
-                        height: 40px;
-                        Rectangle {
-                            y: 1px; width: parent.width; height: 38px; border-radius: Theme.radius-md;
-                            background: option.checked ? Theme.selection : disc-hit.has-hover ? Theme.hover : transparent;
-                            animate background { duration: 100ms; easing: ease-out; }
-                            accessible-role: checkbox;
-                            accessible-label: option.name;
-                            accessible-checked: option.checked;
-                            accessible-action-default => { root.discover-toggle(option.index); }
-                            forward-focus: disc-focus;
-                            HorizontalLayout { padding-left: 8px; padding-right: 8px; spacing: 8px;
-                                Rectangle {
-                                    width: 16px; height: 16px; y: 11px; border-radius: Theme.radius-sm; border-width: 1px;
-                                    border-color: option.checked || disc-hit.has-hover ? Palette.accent-background : Theme.stroke;
-                                    background: option.checked ? Palette.accent-background : Theme.surface;
-                                    animate background, border-color { duration: 120ms; easing: ease-out; }
-                                    if option.checked: Image { x: 2px; y: 2px; width: 12px; height: 12px; source: @image-url("icons/check.svg"); colorize: Palette.accent-foreground; accessible-role: none; }
-                                }
-                                VerticalLayout { spacing: 1px; alignment: center;
-                                    Text { text: option.name; color: Palette.foreground; overflow: elide; }
-                                    Text { text: option.detail; color: Palette.alternate-foreground; font-size: 11px; overflow: elide; }
-                                }
-                            }
-                            disc-focus := FocusScope { key-pressed(event) => { if event.text == Key.Return || event.text == " " { root.discover-toggle(option.index); return accept; } return reject; } }
-                            disc-hit := TouchArea { clicked => { disc-focus.focus(); root.discover-toggle(option.index); } }
-                            Tooltip { HintSurface { title: option.name; detail: option.detail; } }
-                        }
-                    }
-                }
-                HorizontalLayout { alignment: end; spacing: 8px;
-                    Button { text: I18n.en ? "Cancel" : "取消"; clicked => { root.discover-open = false; root.focus-browser(); } }
-                    Button { text: I18n.en ? "Import selected" : "导入所选"; primary: true; enabled: !root.discover-loading && root.discover-selected-count > 0; clicked => { root.discover-import(); } }
-                }
-            }
-        }
-    }
     if root.broken-open: Rectangle { background: Theme.scrim; TouchArea { clicked => { root.broken-open = false; root.focus-browser(); } }
         Rectangle {
             x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
@@ -981,7 +937,6 @@ export component EditorWindow inherits AppWindow {
     callback save; callback cancel; callback discard; callback keep-editing; callback browse; callback browse-working-dir;
     public function focus-name() { name-input.focus(); name-input.select-all(); }
     public function focus-picker-filter() { picker-filter-input.focus(); picker-filter-input.select-all(); }
-    public function focus-collection-tree() { collection-tree.focus-tree(); }
     VerticalLayout {
         spacing: 0px;
         TitleBar { title: root.editing ? (I18n.en ? "Edit item" : "编辑项目") : (I18n.en ? "Add item" : "添加项目"); close => { root.cancel(); } }
@@ -1007,10 +962,6 @@ export component EditorWindow inherits AppWindow {
                             VerticalLayout { width: 128px; spacing: 6px;
                                 Text { text: I18n.en ? "Type" : "类型"; color: Palette.alternate-foreground; font-size: 12px; }
                                 SettingsSelect { min-width: 0px; height: 32px; viewport-height: root.height; popup-min-width: 136px; model: I18n.en ? ["Program", "File", "Folder", "URL", "Shortcut", "App AUMID"] : ["程序", "文件", "文件夹", "网址", "快捷方式", "应用 AUMID"]; current-index <=> root.kind; accessible-name: I18n.en ? "Target type" : "目标类型"; }
-                            }
-                            VerticalLayout { spacing: 6px;
-                                Text { text: I18n.en ? "Category" : "所属分类"; color: Palette.alternate-foreground; font-size: 12px; }
-                                Button { height: 32px; text: root.collection-name; enabled: !root.collection-open; clicked => { root.pick-collection(); } }
                             }
                         }
                         Rectangle { height: Theme.hairline; background: Theme.stroke; }
@@ -1078,30 +1029,6 @@ export component EditorWindow inherits AppWindow {
                 HorizontalLayout { spacing: 8px; alignment: end;
                     keep-button := Button { text: I18n.en ? "Keep editing" : "继续编辑"; clicked => { root.discard-confirm = false; root.keep-editing(); } }
                     discard-button := Button { text: I18n.en ? "Discard" : "放弃更改"; clicked => { root.discard(); } }
-                }
-            }
-        }
-    }
-    // `visible:` rather than `if`, so `focus-collection-tree` can reach `collection-tree`.
-    Rectangle {
-        visible: root.collection-open || self.opacity > 0.01;
-        opacity: root.collection-open ? 1 : 0;
-        animate opacity { duration: 150ms; easing: ease-out; }
-        background: Theme.scrim;
-        TouchArea { enabled: root.collection-open; }
-        Rectangle {
-            x: 16px; y: root.collection-open ? 40px : 48px; width: parent.width - 32px; height: parent.height - 64px;
-            animate y { duration: 150ms; easing: ease-out; }
-            background: Theme.elevated; border-radius: Theme.radius-lg; border-width: Theme.hairline; border-color: Theme.stroke;
-            VerticalLayout { padding: 12px; spacing: 8px;
-                Text { text: I18n.en ? "Choose category" : "选择所属分类"; font-size: 16px; font-weight: 600; color: Palette.foreground; }
-                collection-tree := NavTree {
-                    nodes: root.collection-nodes; selected: root.collection-id; cursor: root.collection-cursor;
-                    pick(id) => { root.collection-node(id); }
-                    key(delta) => { root.collection-key(delta); }
-                }
-                HorizontalLayout { alignment: end; spacing: 8px;
-                    Button { text: I18n.en ? "Cancel" : "取消"; clicked => { root.collection-open = false; root.focus-name(); } }
                 }
             }
         }
@@ -1264,10 +1191,6 @@ export component SettingsWindow inherits AppWindow {
     property <int> edge-collapse-delay-index: root.edge-collapse-delay <= 150 ? 0 : root.edge-collapse-delay >= 450 ? 2 : 1;
     changed edge-collapse-delay => { root.edge-collapse-delay-index = root.edge-collapse-delay <= 150 ? 0 : root.edge-collapse-delay >= 450 ? 2 : 1; }
     in-out property <bool> hide-on-focus-loss;
-    in-out property <bool> hover-switch;
-    in-out property <int> hover-delay: 350;
-    property <int> hover-delay-index: root.hover-delay == 200 ? 0 : root.hover-delay == 600 ? 2 : 1;
-    changed hover-delay => { root.hover-delay-index = root.hover-delay == 200 ? 0 : root.hover-delay == 600 ? 2 : 1; }
     in-out property <bool> relative-paths;
     in-out property <bool> hide-after-launch;
     in-out property <bool> launch-on-cursor-screen;
@@ -1430,12 +1353,6 @@ export component SettingsWindow inherits AppWindow {
                                         toggled => { root.change(0); }
                                     }
                                     SwitchRow { label: I18n.en ? "Type to search when focused" : "获焦后直接打字搜索"; divider: true; checked <=> root.type-to-search; toggled => { root.change(0); } }
-                                    SwitchRow { label: I18n.en ? "Switch categories on hover" : "悬停切换分类"; divider: root.hover-switch; checked <=> root.hover-switch; toggled => { root.change(0); } }
-                                    if root.hover-switch: SelectRow { label: I18n.en ? "Hover delay" : "悬停延迟"; divider: false; viewport-height: root.height;
-                                        model: ["200 ms", "350 ms", "600 ms"];
-                                        current-index <=> root.hover-delay-index;
-                                        selected(_) => { root.hover-delay = root.hover-delay-index == 0 ? 200 : root.hover-delay-index == 2 ? 600 : 350; root.change(0); }
-                                    }
                                 }
                                 SettingsSection { title: I18n.en ? "System" : "系统";
                                     SwitchRow { label: I18n.en ? "Launch at startup" : "开机启动"; divider: false; checked <=> root.autostart; toggled => { root.change(0); } }

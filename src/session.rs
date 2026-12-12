@@ -72,6 +72,73 @@ impl From<i32> for SearchScope {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+}
+
+/// 在由多个分组区块拼接成的扁平列表中移动。
+/// 区块内按列移动，越过区块边界时进入相邻非空区块并尽量保持列位置。
+pub fn nav_target(spans: &[usize], current: usize, columns: usize, key: NavKey) -> usize {
+    let total: usize = spans.iter().sum();
+    if total == 0 {
+        return 0;
+    }
+    let cols = columns.max(1);
+    let current = current.min(total - 1);
+
+    let mut base = 0usize;
+    let mut section = 0usize;
+    for (index, &len) in spans.iter().enumerate() {
+        if current < base + len {
+            section = index;
+            break;
+        }
+        base += len;
+    }
+    let len = spans[section];
+    let local = current - base;
+    let row = local / cols;
+    let col = local % cols;
+    let rows = len.div_ceil(cols);
+
+    match key {
+        NavKey::Home => 0,
+        NavKey::End => total - 1,
+        NavKey::Left => base + local.saturating_sub(1),
+        NavKey::Right => base + (local + 1).min(len - 1),
+        NavKey::Up => {
+            if row > 0 {
+                base + ((row - 1) * cols + col).min(len - 1)
+            } else if let Some(prev) = (0..section).rev().find(|&i| spans[i] > 0) {
+                let prev_len = spans[prev];
+                let prev_base: usize = spans[..prev].iter().sum();
+                let prev_row = prev_len.div_ceil(cols) - 1;
+                prev_base + (prev_row * cols + col).min(prev_len - 1)
+            } else {
+                current
+            }
+        }
+        NavKey::Down => {
+            if row + 1 < rows {
+                base + ((row + 1) * cols + col).min(len - 1)
+            } else if let Some(next) = (section + 1..spans.len()).find(|&i| spans[i] > 0) {
+                let next_len = spans[next];
+                let next_base: usize = spans[..next].iter().sum();
+                next_base + col.min(next_len - 1)
+            } else {
+                current
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Browsing {
     pub views: HashMap<i64, (f32, i32, usize)>,
@@ -302,5 +369,36 @@ mod scheduling_tests {
         assert_eq!(interval(true, false, true, false), Some(16));
         assert_eq!(interval(true, false, true, true), Some(32));
         assert_eq!(interval(true, false, false, true), None);
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::{NavKey, nav_target};
+
+    #[test]
+    fn nav_moves_within_and_across_sections() {
+        let spans = [4usize, 2, 3];
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::Right), 1);
+        assert_eq!(nav_target(&spans, 1, 2, NavKey::Down), 3);
+        assert_eq!(nav_target(&spans, 3, 2, NavKey::Down), 5);
+        assert_eq!(nav_target(&spans, 4, 2, NavKey::Down), 6);
+        assert_eq!(nav_target(&spans, 6, 2, NavKey::Up), 4);
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::Up), 0);
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::Home), 0);
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::End), 8);
+    }
+
+    #[test]
+    fn nav_clamps_left_right_and_skips_empty_sections() {
+        assert_eq!(nav_target(&[3], 0, 2, NavKey::Left), 0);
+        assert_eq!(nav_target(&[3], 2, 2, NavKey::Right), 2);
+        assert_eq!(nav_target(&[], 0, 2, NavKey::Down), 0);
+
+        let spans = [0usize, 2, 0, 3];
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::Down), 2);
+        assert_eq!(nav_target(&spans, 0, 2, NavKey::Up), 0);
+        assert_eq!(nav_target(&spans, 2, 2, NavKey::Up), 0);
+        assert_eq!(nav_target(&spans, 2, 2, NavKey::End), 4);
     }
 }

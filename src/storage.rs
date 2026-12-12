@@ -918,6 +918,14 @@ impl Store {
             rusqlite::TransactionBehavior::Immediate,
         )?;
         let all = Self::collections_in(&tx)?;
+        if id.is_none()
+            && parent_id.is_none()
+            && all.iter().filter(|c| c.parent_id.is_none()).count() >= 8
+        {
+            return Err(Error::Invalid(
+                crate::i18n::t("最多只能有 8 个分组", "At most 8 groups are allowed.").into(),
+            ));
+        }
         if let Some(parent) = parent_id {
             if !all.iter().any(|c| c.id == parent && c.parent_id.is_none()) || id == Some(parent) {
                 return Err(Error::Invalid(
@@ -1780,15 +1788,6 @@ pub fn validate_settings(settings: &Settings) -> Result<()> {
             .into(),
         ));
     }
-    if !(100..=2000).contains(&settings.hover_delay_ms) {
-        return Err(Error::Invalid(
-            crate::i18n::t(
-                "悬停延迟应在 100–2000 ms 之间",
-                "Hover switch delay must be between 100 and 2000 ms.",
-            )
-            .into(),
-        ));
-    }
     if settings.protected_apps.len() > 100 {
         return Err(Error::Invalid(
             crate::i18n::t(
@@ -2153,6 +2152,19 @@ mod tests {
         let reopened = Store::open(&db).unwrap();
         assert_eq!(reopened.entries().unwrap().len(), 2);
         assert_eq!(reopened.collections().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn limits_top_level_groups_to_eight() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db");
+        let mut store = Store::open(&path).unwrap();
+        for i in 0..7 {
+            store
+                .save_collection(None, None, &format!("组 {i}"))
+                .unwrap();
+        }
+        assert!(store.save_collection(None, None, "第九组").is_err());
     }
 
     #[test]

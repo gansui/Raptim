@@ -56,7 +56,7 @@ Raptim 可以把常用的程序、文件、文件夹、网址和系统应用集�
     <td width="50%" valign="top">
       <strong>🗂️ 分组组织与多视图浏览</strong><br />
       <sub><code>GRID · LIST · COMPACT</code></sub><br /><br />
-      支持一级分组与二级分类、拖拽排序和跨组移动；提供小/中/大图标网格、双行常规列表与单行紧凑列表。
+      所有分组同屏并列（最多 8 组，每行 4 个），支持拖拽排序、组内排序与跨组移动；提供小/中/大图标网格、双行常规列表与单行紧凑列表。
     </td>
     <td width="50%" valign="top">
       <strong>🔍 即时检索与全键盘流</strong><br />
@@ -68,7 +68,7 @@ Raptim 可以把常用的程序、文件、文件夹、网址和系统应用集�
     <td width="50%" valign="top">
       <strong>📥 批量导入与维护整理</strong><br />
       <sub><code>DRAG-DROP · BATCH</code></sub><br /><br />
-      支持拖入本地文件与浏览器网址，可扫描开始菜单与系统应用批量导入；内置多选整理、失效巡检重定位与相对/绝对路径转换。
+      支持拖入本地文件、浏览器网址与桌面快捷方式，并可直接拖到目标分组；内置多选整理、失效巡检重定位与相对/绝对路径转换。
     </td>
     <td width="50%" valign="top">
       <strong>📌 贴边自动收纳与随时呼出</strong><br />
@@ -96,7 +96,7 @@ Raptim 可以把常用的程序、文件、文件夹、网址和系统应用集�
   <tr>
     <td width="50%" align="center">
       <strong>主窗口 · 网格视图</strong><br />
-      <sub>一级分组栏、二级分类导航与多列项目网格</sub><br /><br />
+      <sub>分组同屏并列视图与多列项目网格</sub><br /><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/previews/dark/main-grid.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/previews/light/main-grid.png" />
@@ -105,7 +105,7 @@ Raptim 可以把常用的程序、文件、文件夹、网址和系统应用集�
     </td>
     <td width="50%" align="center">
       <strong>主窗口 · 快速搜索</strong><br />
-      <sub>支持全部 / 分组 / 分类范围与中文全拼、首字母检索</sub><br /><br />
+      <sub>全部分组范围内多关键词、中文全拼与首字母检索</sub><br /><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/previews/dark/main-search.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/previews/light/main-search.png" />
@@ -114,16 +114,7 @@ Raptim 可以把常用的程序、文件、文件夹、网址和系统应用集�
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <strong>扫描导入已安装软件</strong><br />
-      <sub>自动识别开始菜单与系统应用，支持关键字筛选批量导入</sub><br /><br />
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/previews/dark/main-discover.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/previews/light/main-discover.png" />
-        <img src="docs/previews/light/main-discover.png" alt="扫描导入已安装软件" width="320" />
-      </picture>
-    </td>
-    <td width="50%" align="center">
+    <td width="100%" align="center">
       <strong>项目编辑表单</strong><br />
       <sub>支持程序、文件、文件夹、网址、快捷方式与 UWP 应用</sub><br /><br />
       <picture>
