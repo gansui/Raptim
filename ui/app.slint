@@ -370,6 +370,7 @@ export component MainWindow inherits AppWindow {
     inset-right: root.dock-edge == 1 ? root.dock-overhang : 0px;
     inset-top: root.dock-edge == 2 ? root.dock-overhang : 0px;
     title: "Raptim";
+    background: Palette.background.with-alpha(Theme.main-opacity);
     preferred-width: 1080px; preferred-height: 640px;
     min-width: 480px; min-height: 360px;
     in property <[Section]> sections;

@@ -1674,12 +1674,14 @@ pub fn set_opacity(window: &slint::Window, opacity: f32) {
     };
     unsafe {
         let alpha = (opacity.clamp(0., 1.) * 255.).round() as u8;
-        let want_layered = alpha < 255;
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let has_layered = style & WS_EX_LAYERED.0 as isize != 0;
-        if GetPropW(hwnd, w!("Raptim.Alpha")).0 as usize == usize::from(alpha) + 1
-            && has_layered == want_layered
-        {
+        // 始终保证 layered：让 Slint 渲染的背景像素 alpha 能透出下层内容，
+        // 前景（图标/文字/卡片）仍由 Slint 画成实色，避免整窗一起淡化。
+        if !has_layered {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
+        }
+        if GetPropW(hwnd, w!("Raptim.Alpha")).0 as usize == usize::from(alpha) + 1 {
             return;
         }
         let _ = SetPropW(
@@ -1687,25 +1689,16 @@ pub fn set_opacity(window: &slint::Window, opacity: f32) {
             w!("Raptim.Alpha"),
             Some(HANDLE((usize::from(alpha) + 1) as _)),
         );
-        if !want_layered {
-            if has_layered {
-                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style & !(WS_EX_LAYERED.0 as isize));
-                record_os_dirty_full(hwnd);
-                if window.is_visible() {
-                    let _ = RedrawWindow(
-                        Some(hwnd),
-                        None,
-                        None,
-                        RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
-                    );
-                    crate::windowing::invalidate(window);
-                }
-            }
-        } else {
-            if !has_layered {
-                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
-            }
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+        record_os_dirty_full(hwnd);
+        if window.is_visible() {
+            let _ = RedrawWindow(
+                Some(hwnd),
+                None,
+                None,
+                RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
+            );
+            crate::windowing::invalidate(window);
         }
     }
 }

@@ -12,7 +12,7 @@
 - Added the **Icons per group row** setting (`2`–`6`, default `3`).
 - Groups now stretch to fill the window width for the current count: 1–4 groups share the row equally instead of leaving an empty column on the right.
 - Group icons are now top-left aligned with left-aligned labels.
-- Added the **Window opacity** setting (`20%`–`100%`, default `60%`); the main window becomes semi-transparent by that factor.
+- Added the **Window opacity** setting (`20%`–`100%`, default `60%`): the main window becomes semi-transparent by that factor, but only the background fades while icons, text, and cards stay solid so content no longer bleeds into whatever is underneath; a high-contrast hairline border was also added around every window to restore its edge when translucent.
 - Right-click a file or folder in Explorer to **Add to Raptim** and pick a target group from the submenu (falls back to the first group).
 - Added the `--add-to-group <id> <path>` argument used by the context menu to hand the path to a running instance.
 

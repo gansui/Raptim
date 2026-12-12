@@ -1063,7 +1063,7 @@ impl App {
             let opacity =
                 self.focus_hide
                     .opacity(self.settings.hide_on_focus_loss, focused, animated, now);
-            platform::set_opacity(self.main.window(), self.main_opacity() * opacity);
+            platform::set_opacity(self.main.window(), opacity);
             if opacity == 0. && self.settings.hide_on_focus_loss {
                 self.hide_all();
                 self.focus_hide.reset();
@@ -1076,7 +1076,12 @@ impl App {
     }
 
     fn apply_main_opacity(&self) {
-        platform::set_opacity(self.main.window(), self.main_opacity());
+        // 背景透明度由 Slint 端 Theme.main-opacity 控制（只淡背景，前景保持实色），
+        // 窗口侧仅确保 layered 开启以便背景像素 alpha 透出下层。
+        self.main
+            .global::<Theme>()
+            .set_main_opacity(self.main_opacity());
+        platform::set_opacity(self.main.window(), 1.0);
     }
 
     fn main_geometry(&self) -> Option<(windowing::Rect, windowing::Rect)> {
