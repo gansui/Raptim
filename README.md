@@ -373,7 +373,25 @@ Copyright (C) 2026 KHWLGH
 
 本软件基于 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源发布，完整协议见 [LICENSE](LICENSE)，按现状提供且不附带任何担保。
 
-Slint 1.18.0 同步采用 `GPL-3.0-only` 许可路径（「设置 → 关于」界面保留官方 `AboutSlint` 组件作为归属展示），其余依赖均使用与 GPL-3.0-only 兼容的宽松开源许可。内置 `ui/icons/rust.svg` 遵循 CC BY 4.0 协议，完整依赖与资产清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+### 你的权利（四大自由）
+
+GPL 3.0 赋予你自由地：
+
+1. **运行**本程序用于任何目的；
+2. **研究**其工作原理并按其需求进行修改；
+3. **再分发**副本以帮助他人；
+4. **分发改进版**，并把改进回馈给社区。
+
+### 再分发与使用须知
+
+- 任何形式的复制、修改或再分发都必须**保留本版权声明**与 `GPL-3.0-only` 许可，并随附完整的 [LICENSE](LICENSE) 全文。
+- 修改后的版本**必须同样以 GPL 3.0 授权**，且需说明你对原始程序作了哪些修改（保留前置/修改通知）。
+- 你可以复制并分发本程序的**源程序**或**运行形态**（`GPL-3.0-only`），任何形式的源码与二进制均以**不附带任何担保**的方式提供。
+- 本程序使用 **Slint 1.18.0**（同步采用 `GPL-3.0-only` 许可路径，「设置 → 关于」界面保留官方 `AboutSlint` 组件作为归属展示）。这意味着你对本程序修改后的整体作品，若整体使用其 GPL 组件，分发时亦需遵循 GPL 义务。
+
+### 第三方组件与资产
+
+其余依赖均使用与 `GPL-3.0-only` 兼容的宽松开源许可；内置 `ui/icons/rust.svg` 遵循 CC BY 4.0 协议。完整依赖与资产清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ### Star History
 

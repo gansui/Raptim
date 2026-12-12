@@ -373,7 +373,25 @@ Copyright (C) 2026 KHWLGH
 
 Released under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [LICENSE](LICENSE) for full terms. This software is provided as-is without any warranty.
 
-Slint 1.18.0 uses the `GPL-3.0-only` license path (with the official `AboutSlint` component displayed in **Settings → About**), and all remaining dependencies use permissive licenses compatible with `GPL-3.0-only`. The bundled `ui/icons/rust.svg` logo is licensed under CC BY 4.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete inventory.
+### Your rights (the four freedoms)
+
+The GPL 3.0 grants you the freedom to:
+
+1. **Run** the program for any purpose;
+2. **Study** how it works and modify it to your needs;
+3. **Redistribute** copies to help others;
+4. **Distribute modified versions**, giving the community the benefit of your improvements.
+
+### Redistribution & usage
+
+- Any copying, modification or redistribution must carry the full [LICENSE](LICENSE) text.
+- Modified versions **must** be licensed under the GPL 3.0 too, and you must state how you changed the original (retain the "previous and modified" notices).
+- You may copy and distribute the **source** or the **binary** form of this program (`GPL-3.0-only`); both are provided **without any warranty**.
+- This program uses **Slint 1.18.0** under the `GPL-3.0-only` license path (the official `AboutSlint` component is shown in **Settings → About**). If you build a larger work that incorporates it, distributing that work must honor the GPL obligations.
+
+### Third-party components & assets
+
+All remaining dependencies use permissive licenses compatible with `GPL-3.0-only`; the bundled `ui/icons/rust.svg` logo is licensed under CC BY 4.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete inventory.
 
 ### Star History
 
