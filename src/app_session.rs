@@ -371,6 +371,11 @@ impl App {
         // Rows hold their icon reference until they leave the band, so the sweep covers the
         // previous band too.
         let previous = std::mem::take(&mut self.icon_bands);
+        // 分组格子渲染的是 `sections` 模型而不是扁平的 `items`，两者是不同的 VecModel；
+        // 图标异步解码完成后若只写回 `items`，格子里就始终看不到新图标。这里取出
+        // sections 供下面同步写回。
+        let sections = self.main.get_sections();
+        let section_count = sections.row_count();
         let mut rows_changed = false;
         for (index, (model, ids, start, end, edge)) in bands.iter().enumerate() {
             // A band with no history means its model was just rebuilt: `display_item` ran before
@@ -402,6 +407,16 @@ impl App {
                     if item.icon != icon || item.drag_icon != drag {
                         item.icon = icon;
                         item.drag_icon = drag;
+                        // `index == 0` 是主视图（grid）带；把图标同步写进对应分组条目，
+                        // 否则分组格子（SectionView）不刷新图标。
+                        if index == 0
+                            && section_count > 0
+                            && let Some((sidx, local)) = self.locate_section(i)
+                            && let Some(section) = sections.row_data(sidx)
+                            && local < section.items.row_count()
+                        {
+                            section.items.set_row_data(local, item.clone());
+                        }
                         model.set_row_data(i, item);
                         rows_changed = true;
                     }
@@ -411,6 +426,11 @@ impl App {
         }
         self.visible_icons = visible_pairs;
         rows_changed
+    }
+    /// 把扁平条目下标映射到 `(分组下标, 组内下标)`。`items` 是各分组条目按顺序拼接的，
+    /// 所以用 `section_spans` 的累计偏移即可定位。
+    fn locate_section(&self, flat: usize) -> Option<(usize, usize)> {
+        section_index_for(&self.section_spans, flat)
     }
     pub(super) fn schedule_interaction(&self) {
         let edge_animation = self.main.window().is_visible() && self.edge_motion.is_some();
@@ -951,3 +971,39 @@ fn step_destination_tree(
         _ => None,
     }
 }
+
+/// 把扁平条目下标映射到 `(分组下标, 组内下标)`。`items` 是各分组条目按顺序拼接的，
+/// 用 `section_spans` 的累计偏移即可定位；越界返回 `None`。
+fn section_index_for(spans: &[usize], flat: usize) -> Option<(usize, usize)> {
+    let mut base = 0;
+    for (index, &len) in spans.iter().enumerate() {
+        if flat < base + len {
+            return Some((index, flat - base));
+        }
+        base += len;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::section_index_for;
+
+    #[test]
+    fn locates_flat_index_across_section_spans() {
+        assert_eq!(section_index_for(&[3, 2, 4], 0), Some((0, 0)));
+        assert_eq!(section_index_for(&[3, 2, 4], 2), Some((0, 2)));
+        assert_eq!(section_index_for(&[3, 2, 4], 3), Some((1, 0)));
+        assert_eq!(section_index_for(&[3, 2, 4], 4), Some((1, 1)));
+        assert_eq!(section_index_for(&[3, 2, 4], 5), Some((2, 0)));
+        assert_eq!(section_index_for(&[3, 2, 4], 8), Some((2, 3)));
+    }
+
+    #[test]
+    fn rejects_out_of_range_flat_index() {
+        assert_eq!(section_index_for(&[3, 2, 4], 9), None);
+        assert_eq!(section_index_for(&[0], 0), None);
+        assert_eq!(section_index_for(&[], 0), None);
+    }
+}
+

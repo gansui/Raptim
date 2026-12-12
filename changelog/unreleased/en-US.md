@@ -31,6 +31,7 @@
 ## Fixed
 
 - Hovering an item no longer pops a tooltip that covers the group header.
+- Fixed group tiles showing icons slowly or not at all: decoded icons were written back only to the flat `items` model, but the group grid renders the `sections` model, so the two drifted and tiles stayed blank or default. Icons are now written back to the matching group tile on every decode.
 
 ## Performance & Maintenance
 
