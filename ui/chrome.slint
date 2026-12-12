@@ -118,6 +118,7 @@ export component IconButton inherits Rectangle {
 export component TitleBar inherits Rectangle {
     in property <string> title;
     callback close;
+    background: Theme.surface;
     min-height: 36px; max-height: 36px;
     VerticalLayout {
         padding: 0px; spacing: 0px;
