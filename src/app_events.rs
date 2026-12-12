@@ -141,6 +141,7 @@ impl App {
                     NativeSignal::TrayQuit => self.request_quit(),
                     NativeSignal::TrayRestorePosition => self.restore_main_position(),
                     NativeSignal::SecondaryInstanceSummon => {
+                        self.apply_pending_adds();
                         self.show_main(ShowSource::SecondaryInstance)
                     }
                     NativeSignal::FrameClockTick(generation) => {

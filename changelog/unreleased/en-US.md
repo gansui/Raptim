@@ -12,6 +12,9 @@
 - Added the **Icons per group row** setting (`2`–`6`, default `3`).
 - Groups now stretch to fill the window width for the current count: 1–4 groups share the row equally instead of leaving an empty column on the right.
 - Group icons are now top-left aligned with left-aligned labels.
+- Added the **Window opacity** setting (`20%`–`100%`, default `60%`); the main window becomes semi-transparent by that factor.
+- Right-click a file or folder in Explorer to **Add to Raptim** and pick a target group from the submenu (falls back to the first group).
+- Added the `--add-to-group <id> <path>` argument used by the context menu to hand the path to a running instance.
 
 ## Changed
 
@@ -21,7 +24,7 @@
 - Path conversion and batch move target trees select groups instead of showing a category hierarchy.
 - Removed the **Scan Installed Apps** feature along with its menu, UI, and background event handling.
 - Removed the **Switch categories on hover / Hover delay** settings.
-- Default window size is now 1080×640 (minimum 480×360) so each group card gets enough width.
+- The default window width is now (work-area width ÷ 6) × group columns, following the current resolution; minimum 480×360, and manual resizes are still remembered.
 - `F2` now only edits the selected item; rename groups from their context menus.
 
 ## Fixed

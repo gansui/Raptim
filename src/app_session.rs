@@ -124,10 +124,20 @@ impl App {
                 self.main_base_logical = Some((self.saved_window.width, self.saved_window.height));
                 platform::restore_saved(self.main.window(), &self.saved_window);
             } else {
-                self.main_base_logical = Some((1080.0, 640.0));
+                // No saved geometry yet: one sixth of the work area per group,
+                // so the default width follows the current screen resolution.
+                let columns = self.main.get_sections().row_count().clamp(1, 4) as f32;
+                let scale = self.main.window().scale_factor();
+                let (work_width, work_height) = platform::geometry(self.main.window())
+                    .map_or((1920.0, 1080.0), |(_, work)| {
+                        (work.width as f32 / scale, work.height as f32 / scale)
+                    });
+                let width = (work_width / 6.0 * columns).max(480.0);
+                let height = 640.0f32.min(work_height * 0.85).max(360.0);
+                self.main_base_logical = Some((width, height));
                 windowing::apply_window_scale(
                     self.main.window(),
-                    Some((1080.0, 640.0)),
+                    Some((width, height)),
                     (480.0, 360.0),
                     true,
                 );

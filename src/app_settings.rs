@@ -247,6 +247,7 @@ impl App {
         self.main.set_list_view(self.settings.list_view);
         self.main.set_compact_list(self.settings.compact_list);
         self.sync_edge_ui();
+        self.apply_main_opacity();
         let tooltip = if self.settings.hotkey_enabled {
             format!("Raptim · {}", self.settings.hotkey)
         } else if self.settings.middle_click_summon {
@@ -272,6 +273,9 @@ impl App {
         ui.set_protected_error("".into());
         ui.set_theme_mode(i32::from(self.settings.theme_mode));
         ui.set_group_columns_index(i32::from(self.settings.group_columns.saturating_sub(2)));
+        ui.set_opacity_index(i32::from(
+            self.settings.opacity_percent.saturating_sub(20) / 10,
+        ));
         ui.set_language_mode(i32::from(self.settings.language));
         ui.set_ui_scale_percent(i32::from(self.settings.ui_scale_percent));
         ui.set_autostart(self.settings.autostart);
@@ -314,6 +318,7 @@ impl App {
         draft.summon_at_cursor = pos == Settings::SUMMON_POSITION_AT_CURSOR;
         draft.theme_mode = ui.get_theme_mode().clamp(0, 2) as u8;
         draft.group_columns = ui.get_group_columns_index().clamp(0, 4) as u8 + 2;
+        draft.opacity_percent = ui.get_opacity_index().clamp(0, 8) as u8 * 10 + 20;
         draft.language = ui.get_language_mode().clamp(0, 2) as u8;
         draft.ui_scale_percent = ui.get_ui_scale_percent().clamp(
             i32::from(UI_SCALE_MIN_PERCENT),

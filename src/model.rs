@@ -521,6 +521,8 @@ pub struct Settings {
     pub icon_size: u8,
     /// Icons shown per row inside a group card (2..=6).
     pub group_columns: u8,
+    /// Whole-window opacity in percent (20..=100).
+    pub opacity_percent: u8,
     pub list_view: bool,
     pub compact_list: bool,
     pub edge_hide: bool,
@@ -571,6 +573,7 @@ impl Default for Settings {
             type_to_search: false,
             icon_size: 1,
             group_columns: 3,
+            opacity_percent: 60,
             list_view: false,
             compact_list: false,
             edge_hide: true,

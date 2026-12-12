@@ -34,15 +34,21 @@ Command-line flags control data location and startup behavior:
 
 # Silent startup: used for Windows startup or background launch
 .\target\release\raptim.exe --silent
+
+# Add a path to a specific group (invoked by the Explorer context menu)
+.\target\release\raptim.exe --add-to-group 2 D:\\Program\\App.exe
 ```
 
 - `--portable` and `--data-dir` cannot be combined. If the directory is read-only or contains an incompatible database, Raptim shows an error dialog and leaves existing files untouched.
 - `--silent` applies on initial startup only: if **Auto-hide at screen edge** is enabled with a saved dock edge, the launcher settles silently at the edge without taking focus; otherwise it stays hidden in the system tray.
 - Single-instance per data directory: launching `raptim.exe` again with the same data directory summons the existing instance (subject to Game DND rules) and exits the second process.
+- `--add-to-group <id> <path>` adds the given path (file or shortcut) as a link to a group. If the app is already running, the request is forwarded through a pending file and the existing instance is summoned to import it; an invalid id falls back to the first group. Only one path per invocation.
 
 ## Window Layout & Browsing
 
-The main window uses Fluent styling and Windows 11 rounded corners, keeping rename prompts and management confirmations as in-window overlays:
+The main window uses Fluent styling and Windows 11 rounded corners, keeping rename prompts and management confirmations as in-window overlays. On first launch with no saved geometry, the default width is (work-area width ÷ 6) × group columns, following the current resolution (minimum 480×360); afterwards, manual resizes are remembered and take precedence.
+
+In Explorer you can right-click a file or folder and choose **Add to Raptim**; a submenu lets you pick the target group (invalid or unset selections fall back to the first group).
 
 | Area | Behavior |
 | --- | --- |
@@ -146,6 +152,7 @@ Settings are organized into six tabs with grouped Fluent cards (changes apply an
 | | **Appearance** · Language | `Follow system` (default, matches Windows UI language) / `简体中文` / `English`; applies live without restarting |
 | | **Appearance** · UI size | Fine-grained `80%–150%` slider and `−` / `+` steppers in `5%` increments (click percentage pill to reset to `100%`; validates `80%–175%`); scales Main and Editor windows directly with work-area fitting and non-destructive size recovery, while Settings automatically derives an OS-DPI-anchored `0.80` damped scale curve (`0.84×–1.40×`, with no separate manual parameter) so higher scales stay legible while remaining capped to the work area; context menus/tooltips (`0.92×–1.24×`) and dropdown popups (`0.92×–1.35×`) likewise use OS-anchored damping (with viewport-aware upward flip and right alignment for dropdowns) |
 | | **Appearance** · Icons per group row | `2`–`6`, default `3`; controls how many icons sit side by side in each group card row and applies immediately |
+| | **Appearance** · Window opacity | `20%`–`100%`, default `60%`; the whole main window becomes semi-transparent by that factor, layered on top of the fade-out-on-blur effect |
 | | **Launch & browsing** · Launch click | `Single click` (default) / `Double click` |
 | | **Launch & browsing** · Hide after launch | Automatically hides main window after launching an item (off) |
 | | **Launch & browsing** · Open launched apps on cursor's screen | Every external launch passes native `SEE_MASK_HMONITOR` for the cursor's display; enabling this option (off by default) also briefly watches for newly created, visible standard top-level windows (matched by PID, resolved `.lnk` target, UWP `ApplicationFrameWindow` child PID, or Explorer window, while skipping elevated/existing/minimized/fullscreen/strict-protected windows) and relocates them onto the cursor's display with DPI-aware scaling, work-area clamping, and maximized-state preservation |

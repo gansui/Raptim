@@ -17,6 +17,67 @@ impl App {
             })
             .unwrap_or(self.collection)
     }
+    /// 重建 Explorer 右键菜单；仅在组列表变化时写注册表。
+    pub(super) fn sync_group_menu(&mut self) {
+        let groups: Vec<(i64, String)> = self
+            .collections
+            .iter()
+            .filter(|c| c.parent_id.is_none())
+            .map(|c| (c.id, c.name.clone()))
+            .collect();
+        if groups == self.shell_menu_signature {
+            return;
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            platform::sync_shell_menu(&exe, &groups);
+            self.shell_menu_signature = groups;
+        }
+    }
+
+    /// 处理第二实例（资源管理器右键菜单）留下的待导入路径。
+    pub(super) fn apply_pending_adds(&mut self) {
+        let file = self.data_dir.join(PENDING_ADDS);
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            return;
+        };
+        let _ = std::fs::remove_file(&file);
+        let groups: Vec<i64> = self
+            .collections
+            .iter()
+            .filter(|c| c.parent_id.is_none())
+            .map(|c| c.id)
+            .collect();
+        let fallback = groups.first().copied();
+        let mut queued = 0usize;
+        for line in text.lines() {
+            let Ok(request) = serde_json::from_str::<PendingAdd>(line) else {
+                continue;
+            };
+            let group = groups
+                .contains(&request.collection_id)
+                .then_some(request.collection_id)
+                .or(fallback);
+            let Some(group) = group else {
+                continue;
+            };
+            let destination = self.category_for(group);
+            if destination == 0 {
+                continue;
+            }
+            match self.queue_files(vec![PathBuf::from(&request.path)], destination) {
+                Ok(()) => queued += 1,
+                Err(e) => self.status(e),
+            }
+        }
+        if queued > 0 {
+            self.status(if raptim::i18n::is_en() {
+                format!("Adding {queued} item(s) from the context menu")
+            } else {
+                format!("正在从右键菜单添加 {queued} 项")
+            });
+        }
+    }
+
     pub(super) fn cancel_inline(&mut self) {
         self.main.set_inline_kind(0);
         self.main.set_inline_error("".into());

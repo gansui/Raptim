@@ -2067,6 +2067,8 @@ mod protection;
 mod release_check;
 #[path = "shell_actions.rs"]
 mod shell_actions;
+#[path = "shell_menu.rs"]
+mod shell_menu;
 #[path = "tray.rs"]
 mod tray;
 #[path = "web_icon.rs"]
@@ -2085,6 +2087,7 @@ pub use release_check::{ReleaseInfo, UpdateStatus, check_github_release};
 pub use shell_actions::{
     create_shortcut_in, desktop_shortcut, resolve_lnk_file, resolve_url_file, shell_context_menu,
 };
+pub use shell_menu::{remove_shell_menu, sync_shell_menu};
 pub use tray::Tray;
 
 pub fn show_menu(

@@ -1756,6 +1756,15 @@ pub fn validate_settings(settings: &Settings) -> Result<()> {
             .into(),
         ));
     }
+    if !(20..=100).contains(&settings.opacity_percent) {
+        return Err(Error::Invalid(
+            crate::i18n::t(
+                "窗口透明度必须在 20% 到 100% 之间",
+                "Window opacity must be between 20% and 100%.",
+            )
+            .into(),
+        ));
+    }
     crate::hotkey::parse(&settings.hotkey).map_err(Error::Invalid)?;
     if settings
         .summon_position

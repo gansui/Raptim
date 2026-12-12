@@ -35,6 +35,14 @@ use app_events::{AppEvent, DialogKind, EventSink};
 use app_input::{bind_main_input, install_keys, install_settings_keys};
 use app_tools::BrokenEntry;
 
+/// 第二实例通过右键菜单转交的待导入路径。
+#[derive(serde::Serialize, serde::Deserialize)]
+struct PendingAdd {
+    collection_id: i64,
+    path: String,
+}
+const PENDING_ADDS: &str = "pending-adds.jsonl";
+
 #[derive(Clone, Copy)]
 struct DraggedEntry(i64);
 #[derive(Clone, Copy)]
@@ -156,6 +164,7 @@ struct App {
     silent_startup: bool,
     broken_generation: u64,
     broken_items: Vec<BrokenEntry>,
+    shell_menu_signature: Vec<(i64, String)>,
 }
 
 fn strings(values: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
@@ -684,7 +693,7 @@ impl App {
         self.edge_progress = 0.;
         self.edge_hidden = false;
         self.focus_hide.reset();
-        platform::set_opacity(self.main.window(), 1.);
+        self.apply_main_opacity();
         self.sync_edge_appearance();
         if displaced && let Some((edge, r)) = self.dock {
             let pad = self.dock_overhang_for(edge);
@@ -775,7 +784,7 @@ impl App {
             self.edge_hold.clear();
         } else {
             self.focus_hide.reset();
-            platform::set_opacity(self.main.window(), 1.);
+            self.apply_main_opacity();
         }
         self.protected_edge_waiting = false;
         if self.edge_hidden == hidden && self.edge_motion.is_some() {
@@ -912,7 +921,7 @@ impl App {
         if paused {
             if self.dock.is_none() {
                 self.focus_hide.reset();
-                platform::set_opacity(self.main.window(), 1.);
+                self.apply_main_opacity();
             }
             if self.edge_progress > 0. || self.edge_motion.is_some() {
                 self.animate_edge(false);
@@ -924,7 +933,7 @@ impl App {
         }
         if let Some((edge, r)) = self.dock {
             self.focus_hide.reset();
-            platform::set_opacity(self.main.window(), 1.);
+            self.apply_main_opacity();
             if !self.settings.edge_hide {
                 self.reveal_edge();
                 self.dock = None;
@@ -1054,12 +1063,20 @@ impl App {
             let opacity =
                 self.focus_hide
                     .opacity(self.settings.hide_on_focus_loss, focused, animated, now);
-            platform::set_opacity(self.main.window(), opacity);
+            platform::set_opacity(self.main.window(), self.main_opacity() * opacity);
             if opacity == 0. && self.settings.hide_on_focus_loss {
                 self.hide_all();
                 self.focus_hide.reset();
             }
         }
+    }
+
+    fn main_opacity(&self) -> f32 {
+        f32::from(self.settings.opacity_percent.clamp(20, 100)) / 100.0
+    }
+
+    fn apply_main_opacity(&self) {
+        platform::set_opacity(self.main.window(), self.main_opacity());
     }
 
     fn main_geometry(&self) -> Option<(windowing::Rect, windowing::Rect)> {
@@ -1183,7 +1200,7 @@ impl App {
         }
         let now = Instant::now();
         self.focus_hide.reset();
-        platform::set_opacity(self.main.window(), 1.);
+        self.apply_main_opacity();
         if self.auto_hide_guard().paused() {
             self.edge_since = now;
             return false;
@@ -1348,6 +1365,7 @@ impl App {
         if self.main.get_batch_mode() {
             self.update_selection();
         }
+        self.apply_pending_adds();
         Ok(())
     }
 
@@ -1436,6 +1454,7 @@ impl App {
                 ))
                 .into(),
             );
+            self.sync_group_menu();
         }
         let search_rows_changed = if self.main.get_search_open() {
             self.render_search()
@@ -1692,7 +1711,7 @@ impl App {
             self.main.window(),
             raptim::docking::CollapsedAppearance::Normal,
         );
-        platform::set_opacity(self.main.window(), 1.);
+        self.apply_main_opacity();
         platform::topmost(self.main.window(), false);
         if let Some(ui) = self.settings_ui.as_ref() {
             let _ = ui.hide();
@@ -1742,7 +1761,7 @@ impl App {
             self.sync_main_resize_edges();
         }
         self.sync_edge_ui();
-        platform::set_opacity(self.main.window(), 1.);
+        self.apply_main_opacity();
     }
 
     fn restore_main_position(&mut self) {
@@ -2451,6 +2470,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut data_dir = None;
     let mut portable = false;
     let mut silent = false;
+    let mut add_to_group = None;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--data-dir" {
@@ -2462,6 +2482,27 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             portable = true;
         } else if arg == "--silent" {
             silent = true;
+        } else if arg == "--add-to-group" {
+            let id = args.next().ok_or(raptim::i18n::t(
+                "--add-to-group 需要分组编号",
+                "--add-to-group requires a group id",
+            ))?;
+            let path = args.next().ok_or(raptim::i18n::t(
+                "--add-to-group 需要文件路径",
+                "--add-to-group requires a path",
+            ))?;
+            let id: i64 = id.to_string_lossy().parse().map_err(|_| {
+                raptim::i18n::t("分组编号必须是整数", "Group id must be an integer")
+            })?;
+            add_to_group = Some((
+                id,
+                path.to_str()
+                    .ok_or(raptim::i18n::t(
+                        "路径不是有效的 Unicode",
+                        "Path is not valid Unicode",
+                    ))?
+                    .to_string(),
+            ));
         } else {
             return Err(format!(
                 "{}: {}",
@@ -2490,6 +2531,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 .to_path_buf(),
         },
         silent,
+        add_to_group,
     )
 }
 
@@ -2506,9 +2548,23 @@ fn is_permission_error(message: &str) -> bool {
 fn run_at_with_mode(
     data_dir: PathBuf,
     silent_startup: bool,
+    add_to_group: Option<(i64, String)>,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     let data_dir = data_dir.canonicalize()?;
+    // 必须在 acquire 之前落盘：已有实例被唤醒后会立刻读取。
+    if let Some((collection_id, path)) = add_to_group {
+        use std::io::Write as _;
+        let line = serde_json::to_string(&PendingAdd {
+            collection_id,
+            path,
+        })?;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(data_dir.join(PENDING_ADDS))?;
+        writeln!(file, "{line}")?;
+    }
     raptim::diagnostics::attach(&data_dir);
     std::panic::set_hook(Box::new(|info| {
         let location = info.location().map_or_else(
@@ -2703,6 +2759,7 @@ fn run_at_with_mode(
         silent_startup,
         broken_generation: 0,
         broken_items: Vec::new(),
+        shell_menu_signature: Vec::new(),
     }));
     app.borrow_mut().weak_self = Rc::downgrade(&app);
     {
