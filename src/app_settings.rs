@@ -242,6 +242,8 @@ impl App {
         self.main.set_double_click(self.settings.double_click);
         self.main.set_type_to_search(self.settings.type_to_search);
         self.main.set_icon_size(i32::from(self.settings.icon_size));
+        self.main
+            .set_group_columns(i32::from(self.settings.group_columns));
         self.main.set_list_view(self.settings.list_view);
         self.main.set_compact_list(self.settings.compact_list);
         self.sync_edge_ui();
@@ -269,6 +271,7 @@ impl App {
         ui.set_edge_reveal_delay(self.settings.edge_reveal_delay_ms as i32);
         ui.set_protected_error("".into());
         ui.set_theme_mode(i32::from(self.settings.theme_mode));
+        ui.set_group_columns_index(i32::from(self.settings.group_columns.saturating_sub(2)));
         ui.set_language_mode(i32::from(self.settings.language));
         ui.set_ui_scale_percent(i32::from(self.settings.ui_scale_percent));
         ui.set_autostart(self.settings.autostart);
@@ -310,6 +313,7 @@ impl App {
         draft.summon_position = Some(pos);
         draft.summon_at_cursor = pos == Settings::SUMMON_POSITION_AT_CURSOR;
         draft.theme_mode = ui.get_theme_mode().clamp(0, 2) as u8;
+        draft.group_columns = ui.get_group_columns_index().clamp(0, 4) as u8 + 2;
         draft.language = ui.get_language_mode().clamp(0, 2) as u8;
         draft.ui_scale_percent = ui.get_ui_scale_percent().clamp(
             i32::from(UI_SCALE_MIN_PERCENT),

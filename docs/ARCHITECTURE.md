@@ -55,7 +55,7 @@ flowchart TB
 | `src/app_session.rs` | 贴边保护恢复、外部拖放注册、多尺寸 `(id, edge)` 可见带图标刷新（网格与搜索 24 DIP 并存）、`save_window` 极小/瞬态几何保护、树形目标选择与批量整理 |
 | `src/app_settings.rs` | 设置窗口按需创建（`initial_child_logical_size` 阻尼预缩放）、双语 `notice_items`、托盘提示回退、配置同步校验（含中键/呼出位置/贴边延迟与热键开关回滚）、录制期暂停热键与鼠标钩子联动 |
 | `src/app_tools.rs` | 失效项目巡检与就地重定位 |
-| `src/sections.rs` | 按一级分组的位置把条目合并为同屏分组区块（`SectionEntries`、`section_entries`），供主窗口以 4 列网格一次渲染全部分组 |
+| `src/sections.rs` | 按一级分组的位置把条目合并为同屏分组区块（`SectionEntries`、`section_entries`），供主窗口以自适应列数（1–4 列，按分组数铺满整行）一次渲染全部分组 |
 | `src/ui_commands.rs` | 右键/「更多」菜单上下文快照、命令路由及路径转换预览 |
 | `src/i18n.rs` | `Locale::{ZhCn, EnUs}`、无锁 `ACTIVE_LOCALE`、BCP-47 标签解析与运行时 `t()` 双语文案查找 |
 | `src/model.rs` | 六类 `Target`、网址归一化（`normalize_url`）、`Entry`（base64 图标字段）、界面缩放精细步进（`UI_SCALE_STEP_PERCENT = 5` / `step_ui_scale_percent`）、`Settings`（含 `hotkey_enabled` / `summon_position` / `middle_click_summon` / `middle_click_long_press` / `edge_reveal_delay_ms` 与 `effective_summon_position` 兼容映射）与 `Export` |

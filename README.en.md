@@ -56,7 +56,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     <td width="50%" valign="top">
       <strong>🗂️ Groups &amp; Flexible Views</strong><br />
       <sub><code>GRID · LIST · COMPACT</code></sub><br /><br />
-      All groups side by side (up to 8, 4 per row) with drag-and-drop reordering, in-group sorting, and cross-group moves, supporting Small/Medium/Large icon grids, a two-line standard list, and a single-line compact list.
+      All groups side by side (up to 8, stretched to fill the row, 4 per row max) with drag-and-drop reordering, in-group sorting, and cross-group moves, supporting Small/Medium/Large icon grids, a two-line standard list, and a single-line compact list.
     </td>
     <td width="50%" valign="top">
       <strong>🔍 Instant Search &amp; Full Keyboard Flow</strong><br />

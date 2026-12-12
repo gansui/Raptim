@@ -519,6 +519,8 @@ pub struct Settings {
     pub double_click: bool,
     pub type_to_search: bool,
     pub icon_size: u8,
+    /// Icons shown per row inside a group card (2..=6).
+    pub group_columns: u8,
     pub list_view: bool,
     pub compact_list: bool,
     pub edge_hide: bool,
@@ -568,6 +570,7 @@ impl Default for Settings {
             double_click: false,
             type_to_search: false,
             icon_size: 1,
+            group_columns: 3,
             list_view: false,
             compact_list: false,
             edge_hide: true,

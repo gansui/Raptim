@@ -93,6 +93,23 @@ pub fn file_entries(paths: Vec<(PathBuf, i64)>) -> Result<Vec<Entry>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 需求：分组里保存的是文件位置引用，不是文件内容，避免撑大数据库。
+    #[test]
+    fn stores_the_location_reference_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("payload.bin");
+        std::fs::write(&path, vec![7u8; 64 * 1024]).unwrap();
+        let entries = file_entries(vec![(path.clone(), 1)]).unwrap();
+        match &entries[0].target {
+            Target::File { path: stored } => {
+                assert_eq!(stored, path.to_str().unwrap());
+                assert!(!stored.contains('\0'));
+            }
+            other => panic!("unexpected target: {other:?}"),
+        }
+        assert_eq!(entries[0].collection_id, 1);
+    }
     #[test]
     fn classifies_without_executing_and_preserves_shortcuts() {
         let dir = tempfile::tempdir().unwrap();

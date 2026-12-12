@@ -1747,6 +1747,15 @@ pub fn validate_settings(settings: &Settings) -> Result<()> {
             .into(),
         ));
     }
+    if !(2..=6).contains(&settings.group_columns) {
+        return Err(Error::Invalid(
+            crate::i18n::t(
+                "每组每行图标数必须为 2 到 6",
+                "Icons per group row must be between 2 and 6.",
+            )
+            .into(),
+        ));
+    }
     crate::hotkey::parse(&settings.hotkey).map_err(Error::Invalid)?;
     if settings
         .summon_position

@@ -1765,7 +1765,7 @@ impl App {
     }
 
     fn position_main_for_summon(&mut self, at_cursor: bool) -> bool {
-        let base = self.main_base_logical.unwrap_or((396.0, 540.0));
+        let base = self.main_base_logical.unwrap_or((1080.0, 640.0));
         platform::move_to_cursor_screen(self.main.window(), base, (320.0, 360.0), at_cursor)
     }
 

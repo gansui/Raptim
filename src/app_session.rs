@@ -124,11 +124,11 @@ impl App {
                 self.main_base_logical = Some((self.saved_window.width, self.saved_window.height));
                 platform::restore_saved(self.main.window(), &self.saved_window);
             } else {
-                self.main_base_logical = Some((396.0, 540.0));
+                self.main_base_logical = Some((1080.0, 640.0));
                 windowing::apply_window_scale(
                     self.main.window(),
-                    Some((396.0, 540.0)),
-                    (320.0, 360.0),
+                    Some((1080.0, 640.0)),
+                    (480.0, 360.0),
                     true,
                 );
             }
