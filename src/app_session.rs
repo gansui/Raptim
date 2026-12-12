@@ -1006,4 +1006,3 @@ mod tests {
         assert_eq!(section_index_for(&[], 0), None);
     }
 }
-
