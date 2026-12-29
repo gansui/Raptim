@@ -16,6 +16,8 @@
 - The custom title bar now uses an opaque `Theme.surface` background, matching the main window's content surface so its text stays readable when the window is translucent instead of looking too dark.
 - Right-click a file or folder in Explorer to **Add to Raptim** and pick a target group from the submenu (falls back to the first group).
 - Added the `--add-to-group <id> <path>` argument used by the context menu to hand the path to a running instance.
+- Added a **+** button left of the item count in each group header; clicking it opens the same group menu as right-clicking the header.
+- Added the **Shift+launch as administrator** setting (on by default): hold `Shift` while launching an app or shortcut to run it elevated; file links still open normally without elevation.
 
 ## Changed
 
@@ -27,6 +29,7 @@
 - Removed the **Switch categories on hover / Hover delay** settings.
 - The default window width is now (work-area width ÷ 6) × group columns, following the current resolution; minimum 480×360, and manual resizes are still remembered.
 - `F2` now only edits the selected item; rename groups from their context menus.
+- New defaults: global hotkey ``Win+` ``, double-click launch, and edge auto-hide off. Configs still entirely on the old defaults migrate once on first launch after upgrading; any customized value is left untouched.
 
 ## Fixed
 

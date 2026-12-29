@@ -53,7 +53,7 @@ In Explorer you can right-click a file or folder and choose **Add to Raptim**; a
 | Area | Behavior |
 | --- | --- |
 | Title bar | Drag region on the left; Search, Add item, Pin, **More**, and Close buttons on the right. **Close hides the window** (summon again via hotkey, tray, or relaunch); there is no minimize button. |
-| Group sections | Every top-level group is shown side by side on the same screen: up to 4 per row, stretched to fill the window width for the current group count (1–4 groups share equal columns with no empty column on the right), wrapping after 4 (at most 8 groups). Each card shows the group name, item count, and its own item grid; icons default to 3 per row, top-left aligned, with a fixed card height and independent scrolling. Clicking a group header makes it the active group. |
+| Group sections | Every top-level group is shown side by side on the same screen: up to 4 per row, stretched to fill the window width for the current group count (1–4 groups share equal columns with no empty column on the right), wrapping after 4 (at most 8 groups). Each card shows the group name, item count, and its own item grid; icons default to 3 per row, top-left aligned, with a fixed card height and independent scrolling. Clicking a group header makes it the active group; the **+** button left of the item count opens the same group menu as right-clicking the header. |
 | Item view | Grid view (icons at Small 26 px / Medium 34 px / Large 44 px, with icons per row set by **Icons per group row**, default 3 and adjustable from 2–6) and two single-column list layouts: Standard shows name plus trimmed notes (falling back to target when notes are empty), and Compact shows icon and name on a single tight row. Clicking shows focus outlines during keyboard navigation without sticky highlight boxes. |
 | Hover tooltip & status bar | Hovering reveals name, full target path/URL, and up to 6 lines of notes. Bottom status messages auto-dismiss after 4.2 seconds (pausing while hovered) and coalesce identical messages. |
 
@@ -101,7 +101,7 @@ Click the search icon or press `Ctrl+F` to open the live search overlay. When **
 
 | Shortcut | Scope | Action |
 | --- | --- | --- |
-| `Ctrl+Alt+Space` (default, toggleable) | Global | Summon main window, or collapse/hide if already expanded and focused |
+| ``Win+` `` (default, toggleable) | Global | Summon main window, or collapse/hide if already expanded and focused |
 | `Ctrl+F` | Main window | Open and focus search bar |
 | `Ctrl+N` | Main window | Open Add item window |
 | `Ctrl+,` | Main window | Open Settings window |
@@ -109,7 +109,7 @@ Click the search icon or press `Ctrl+F` to open the live search overlay. When **
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Main window | Switch to next / previous group (as the active group; all groups stay visible) |
 | `↑` `↓` `←` `→` / `Home` `End` | Main window | Navigate items or search results |
 | `Enter` | Item / Search result | Launch item (or toggle checkbox in batch mode) |
-| `Shift+Enter` | Item / Search result | Run as administrator |
+| `Shift+Enter` | Item / Search result | Run as administrator (apps and shortcuts elevate; file links open normally) |
 | `Alt+Enter` | Item / Search result | Open Editor for selected item |
 | `F2` | Item | Open the Editor for the selected item (rename groups via their context menus) |
 | `Delete` | Item grid | Prompt to delete selected item |
@@ -153,18 +153,19 @@ Settings are organized into six tabs with grouped Fluent cards (changes apply an
 | | **Appearance** · UI size | Fine-grained `80%–150%` slider and `−` / `+` steppers in `5%` increments (click percentage pill to reset to `100%`; validates `80%–175%`); scales Main and Editor windows directly with work-area fitting and non-destructive size recovery, while Settings automatically derives an OS-DPI-anchored `0.80` damped scale curve (`0.84×–1.40×`, with no separate manual parameter) so higher scales stay legible while remaining capped to the work area; context menus/tooltips (`0.92×–1.24×`) and dropdown popups (`0.92×–1.35×`) likewise use OS-anchored damping (with viewport-aware upward flip and right alignment for dropdowns) |
 | | **Appearance** · Icons per group row | `2`–`6`, default `3`; controls how many icons sit side by side in each group card row and applies immediately |
 | | **Appearance** · Window opacity | `20%`–`100%`, default `60%`; the whole main window becomes semi-transparent by that factor, layered on top of the fade-out-on-blur effect |
-| | **Launch & browsing** · Launch click | `Single click` (default) / `Double click` |
+| | **Launch & browsing** · Launch click | `Single click` / `Double click` (default) |
+| | **Launch & browsing** · Shift+launch as administrator | On by default; hold `Shift` while launching an app or shortcut to run it elevated (same as the Run as administrator menu); file links still open normally without elevation |
 | | **Launch & browsing** · Hide after launch | Automatically hides main window after launching an item (off) |
 | | **Launch & browsing** · Open launched apps on cursor's screen | Every external launch passes native `SEE_MASK_HMONITOR` for the cursor's display; enabling this option (off by default) also briefly watches for newly created, visible standard top-level windows (matched by PID, resolved `.lnk` target, UWP `ApplicationFrameWindow` child PID, or Explorer window, while skipping elevated/existing/minimized/fullscreen/strict-protected windows) and relocates them onto the cursor's display with DPI-aware scaling, work-area clamping, and maximized-state preservation |
 | | **Launch & browsing** · Type to search when focused | Printable keystrokes open live search immediately (off) |
 | | **System** · Launch at startup | Writes HKCU `CurrentVersion\Run` with `--data-dir` & `--silent` (off by default); warns if path moved or disabled in Task Manager |
 | **Summon** | **Keyboard hotkey** · Enable global hotkey | Enabled by default; disabling unregisters the global hotkey and collapses the shortcut row (edge hover, tray, and middle-click remain usable) |
-| | **Keyboard hotkey** · Global hotkey | Record shortcut or reset to `Ctrl+Alt+Space`; keeps previous shortcut on conflict (hotkey and middle-click hook pause while recording) |
+| | **Keyboard hotkey** · Global hotkey | Record shortcut or reset to ``Win+` ``; keeps previous shortcut on conflict (hotkey and middle-click hook pause while recording) |
 | | **Middle-click** · Middle-click to show/hide | Off by default; toggles the main window with the middle mouse button. Automatically unhooks under strict Game DND (and blocked by fullscreen protection); ignores held modifier keys (`Ctrl`/`Alt`/`Shift`/`Win`) and synthesized input |
 | | **Middle-click** · Trigger mode | Shown when **Middle-click to show/hide** is on; choose **Long-press (rec.)** (default) or **Single click**. Long-press intercepts `WM_MBUTTONDOWN` immediately and triggers at **240 ms** (consuming down/up cleanly so browsers never auto-scroll or close tabs); releasing early or dragging `> 6 px`, scrolling the wheel, or pressing L/R buttons cancels and replays the native middle-click/drag via tagged `SendInput` (and automatically passes straight through over elevated admin windows due to Windows UIPI). Single click triggers on release within `<= 6 px` and `<= 600 ms`, swallowing clicks only over Raptim, the desktop, or the taskbar |
 | | **Middle-click** · Scope | Shown when **Middle-click to show/hide** is on; choose **Anywhere** (default) or **Desktop & taskbar**. Desktop & taskbar mode leaves middle-clicks inside browsers and other apps untouched while still hiding when Raptim is already open |
 | | **Position** · Summon position | Choose `Last position` (`0`, default), `Cursor screen center` (`1`), or `At cursor` (`2`); applies to both global hotkey and middle-click, adapts to mixed-DPI work areas, and detaches if docked. Legacy `summon_at_cursor` configs map seamlessly (`true` → `At cursor`, `false` → `Last position`) |
-| **Edge & Window** | **Screen-edge auto-hide** · Auto-hide / Show strip / Width | Enabled / Enabled / `1` physical px (`1–12`); sub-rows collapse when edge auto-hide is off |
+| **Edge & Window** | **Screen-edge auto-hide** · Auto-hide / Show strip / Width | Auto-hide off by default (one-time migration for configs still entirely on old defaults) / Show strip on / `1` physical px (`1–12`); sub-rows collapse when edge auto-hide is off |
 | | **Screen-edge auto-hide** · Edge reveal delay | Presets `24 ms (Fast)` / `120 ms (Default)` / `240 ms (Balanced)` / `400 ms (Strict)` (validated `0–1000 ms`); suppresses reveal while mouse buttons are held except when dragging files onto the strip |
 | | **Screen-edge auto-hide** · Edge collapse delay | `150 ms` / `250 ms` (default) / `450 ms` |
 | | **Window behavior** · Always on top | Persisted per machine in `local_state` (off) |
@@ -216,11 +217,12 @@ Settings are organized into six tabs with grouped Fluent cards (changes apply an
     }
   ],
   "settings": {
-    "hotkey": "Ctrl+Alt+Space",
+    "hotkey": "Win+`",
     "theme_mode": 0,
     "language": 0,
     "ui_scale_percent": 100,
-    "edge_hide": true
+    "edge_hide": false,
+    "shift_admin_launch": true
   }
 }
 ```

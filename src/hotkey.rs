@@ -5,7 +5,9 @@ pub struct Shortcut {
     pub key: u32,
     pub label: String,
 }
-pub const DEFAULT: &str = "Ctrl+Alt+Space";
+pub const DEFAULT: &str = "Win+`";
+/// 旧版本默认热键，仅用于一次性默认值迁移。
+pub const LEGACY_DEFAULT: &str = "Ctrl+Alt+Space";
 /// Physical codes remain stable when Ctrl/Alt or an input method consumes text.
 pub fn physical_name(code: &str) -> Option<String> {
     let name = match code {
@@ -202,7 +204,9 @@ mod tests {
         assert_eq!(physical_name("Semicolon").as_deref(), Some(";"));
         assert_eq!(physical_name("Numpad1").as_deref(), Some("Numpad1"));
         assert!(physical_name("ControlLeft").is_none());
-        assert_eq!(parse(" alt + ctrl + space ").unwrap().label, DEFAULT);
+        assert_eq!(parse(" alt + ctrl + space ").unwrap().label, LEGACY_DEFAULT);
+        assert_eq!(parse("win+`").unwrap().label, DEFAULT);
+        assert_eq!(parse(DEFAULT).unwrap().modifiers, 8);
         assert_eq!(parse("Ctrl+Shift+F12").unwrap().key, 0x7b);
         assert_eq!(parse("Ctrl+`").unwrap().key, 0xc0);
         assert_eq!(parse("Alt+Insert").unwrap().key, 0x2d);

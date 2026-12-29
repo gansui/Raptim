@@ -1944,6 +1944,19 @@ impl App {
         self.launch_with_elevation(id, false);
     }
 
+    /// Shift+启动：仅程序与快捷方式以管理员运行，文件链接等保持普通启动。
+    fn launch_with_shift(&mut self, id: i64) {
+        let elevatable =
+            self.entries.iter().find(|e| e.id == id).is_some_and(|e| {
+                matches!(e.target, Target::Program { .. } | Target::Shortcut { .. })
+            });
+        if elevatable {
+            self.launch_with_elevation(id, true);
+        } else {
+            self.launch(id);
+        }
+    }
+
     fn launch_with_elevation(&mut self, id: i64, elevated: bool) {
         if self.main.get_busy() || !self.allowed(ShowSource::Hotkey) {
             return;
@@ -2596,6 +2609,17 @@ fn run_at_with_mode(
     store.ensure_categories()?;
     let initial = store.take_initial_state()?;
     let mut settings = initial.settings.clone();
+    let defaults_marker = data_dir.join("defaults-v2.migrated");
+    if !defaults_marker.exists() {
+        let saved = if settings.migrate_legacy_defaults() {
+            store.save_settings(&settings).is_ok()
+        } else {
+            true
+        };
+        if saved {
+            let _ = std::fs::write(&defaults_marker, "1");
+        }
+    }
     raptim::paths::resolve_protected_apps(&mut settings, &data_dir);
     windowing::set_ui_scale_percent(settings.ui_scale_percent);
     raptim::i18n::apply_language_mode(settings.language);
@@ -2990,7 +3014,12 @@ fn run_at_with_mode(
             browsing.toggle(i64::from(id), platform::key_modifiers() & 4 != 0, ids);
             s.update_selection();
         } else {
-            s.launch(i64::from(id));
+            let id = i64::from(id);
+            if s.settings.shift_admin_launch && platform::key_modifiers() & 4 != 0 {
+                s.launch_with_shift(id);
+            } else {
+                s.launch(id);
+            }
         }
     });
     bind!(main, on_relocate, |s| {

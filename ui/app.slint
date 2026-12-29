@@ -242,11 +242,16 @@ component SectionView inherits Rectangle {
             width: parent.width; height: root.header-height;
             background: header-hit.has-hover ? Theme.hover : transparent;
             animate background { duration: 120ms; easing: ease-out; }
-            Text { x: 8px; width: parent.width - 48px; height: parent.height; text: root.section.name; color: Palette.foreground; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+            Text { x: 8px; width: parent.width - 72px; height: parent.height; text: root.section.name; color: Palette.foreground; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+            Text { x: parent.width - 66px; width: 20px; height: parent.height; text: "+"; color: plus-hit.has-hover ? Palette.foreground : Palette.alternate-foreground; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
             Text { x: parent.width - 40px; width: 32px; height: parent.height; text: root.section.items.length; color: Palette.alternate-foreground; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
             header-hit := TouchArea {
                 clicked => { root.activate-group(root.section.id); }
                 pointer-event(event) => { if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.group-menu(root.section.id); } }
+            }
+            plus-hit := TouchArea {
+                x: parent.width - 66px; width: 20px; height: parent.height;
+                clicked => { root.group-menu(root.section.id); }
             }
         }
         body := ScrollView {
@@ -1164,7 +1169,7 @@ export component SettingsWindow inherits AppWindow {
     preferred-width: 520px; preferred-height: 400px;
     min-width: 470px; min-height: 340px;
     property <bool> compact-layout: root.width < (I18n.en ? 550px : 510px);
-    in-out property <string> hotkey-text: "Ctrl+Alt+Space";
+    in-out property <string> hotkey-text: "Win+`";
     in-out property <bool> hotkey-enabled: true;
     in-out property <bool> middle-click-summon: false;
     in-out property <bool> middle-click-long-press: true;
@@ -1194,6 +1199,7 @@ export component SettingsWindow inherits AppWindow {
     changed double-click => { root.double-click-index = root.double-click ? 1 : 0; }
     in-out property <bool> type-to-search;
     in-out property <bool> edge-hide;
+    in-out property <bool> shift-admin-launch: true;
     in-out property <bool> edge-strip-visible: true;
     in-out property <int> edge-strip-width: 1;
     in-out property <int> edge-collapse-delay: 250;
@@ -1362,6 +1368,13 @@ export component SettingsWindow inherits AppWindow {
                                         model: I18n.en ? ["Single click", "Double click"] : ["单击", "双击"];
                                         current-index <=> root.double-click-index;
                                         selected(_) => { root.double-click = root.double-click-index == 1; root.change(0); }
+                                    }
+                                    SwitchRow {
+                                        label: I18n.en ? "Shift+launch as administrator" : "Shift+启动以管理员身份运行";
+                                        description: I18n.en ? "Hold Shift while launching an app or shortcut to run it elevated; file links still open normally" : "按住 Shift 启动应用或快捷方式时以管理员身份运行；文件链接仍按普通方式打开，不提升权限";
+                                        divider: true;
+                                        checked <=> root.shift-admin-launch;
+                                        toggled => { root.change(0); }
                                     }
                                     SwitchRow { label: I18n.en ? "Hide after launch" : "打开项目后隐藏"; divider: true; checked <=> root.hide-after-launch; toggled => { root.change(0); } }
                                     SwitchRow {

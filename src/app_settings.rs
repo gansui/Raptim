@@ -285,6 +285,7 @@ impl App {
                 .into(),
         );
         ui.set_double_click(self.settings.double_click);
+        ui.set_shift_admin_launch(self.settings.shift_admin_launch);
         ui.set_type_to_search(self.settings.type_to_search);
         ui.set_edge_hide(self.settings.edge_hide);
         ui.set_keep_topmost(self.saved_window.always_on_top);
@@ -326,6 +327,7 @@ impl App {
         ) as u16;
         draft.autostart = ui.get_autostart();
         draft.double_click = ui.get_double_click();
+        draft.shift_admin_launch = ui.get_shift_admin_launch();
         draft.type_to_search = ui.get_type_to_search();
         draft.edge_hide = ui.get_edge_hide();
         draft.edge_strip_visible = ui.get_edge_strip_visible();

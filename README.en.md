@@ -73,7 +73,7 @@ Built natively with **Rust**, **Slint**, and embedded **SQLite**, Raptim require
     <td width="50%" valign="top">
       <strong>📌 Edge Auto-Hide &amp; Flexible Summon</strong><br />
       <sub><code>EDGE DOCK · HOTKEY</code></sub><br /><br />
-      Dock to the left, right, or top edge and hover on the same monitor to reveal the launcher. Supports a configurable 1–12 px strip, critically damped slide animation, hide-on-focus-loss, always-on-top, tray, middle-click, and global hotkey (<code>Ctrl+Alt+Space</code> by default).
+      Dock to the left, right, or top edge and hover on the same monitor to reveal the launcher. Supports a configurable 1–12 px strip, critically damped slide animation, hide-on-focus-loss, always-on-top, tray, middle-click, and global hotkey (<code>Win+`</code> by default).
     </td>
   </tr>
   <tr>

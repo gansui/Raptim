@@ -538,6 +538,8 @@ pub struct Settings {
     /// Opt-in local record of protection decisions; those rows can contain local paths.
     pub protection_log: bool,
     pub protected_apps: Vec<String>,
+    /// Shift + 启动时以管理员权限运行（仅程序与快捷方式；文件链接不提升）。
+    pub shift_admin_launch: bool,
 }
 impl Settings {
     pub const SUMMON_POSITION_REMEMBER: u8 = 0;
@@ -554,6 +556,19 @@ impl Settings {
             Self::SUMMON_POSITION_REMEMBER
         })
     }
+
+    /// 一次性把仍整体等于旧版默认的三项迁移到新版默认；用户改过任一项则保持原样。
+    pub fn migrate_legacy_defaults(&mut self) -> bool {
+        let legacy =
+            self.hotkey == crate::hotkey::LEGACY_DEFAULT && !self.double_click && self.edge_hide;
+        if !legacy {
+            return false;
+        }
+        self.hotkey = crate::hotkey::DEFAULT.into();
+        self.double_click = true;
+        self.edge_hide = false;
+        true
+    }
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -569,14 +584,14 @@ impl Default for Settings {
             theme_mode: 0,
             language: 0,
             ui_scale_percent: DEFAULT_UI_SCALE_PERCENT,
-            double_click: false,
+            double_click: true,
             type_to_search: false,
             icon_size: 1,
             group_columns: 3,
             opacity_percent: 60,
             list_view: false,
             compact_list: false,
-            edge_hide: true,
+            edge_hide: false,
             edge_strip_visible: true,
             edge_strip_width_px: 1,
             edge_reveal_delay_ms: Self::DEFAULT_EDGE_REVEAL_DELAY_MS,
@@ -588,6 +603,7 @@ impl Default for Settings {
             fullscreen_protection: true,
             protection_log: false,
             protected_apps: vec![],
+            shift_admin_launch: true,
         }
     }
 }
@@ -992,5 +1008,36 @@ mod tests {
             }
             .relocatable()
         );
+    }
+
+    #[test]
+    fn new_defaults_and_legacy_migration() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.hotkey, crate::hotkey::DEFAULT);
+        assert!(defaults.double_click);
+        assert!(!defaults.edge_hide);
+        assert!(defaults.shift_admin_launch);
+
+        let mut legacy = Settings {
+            hotkey: crate::hotkey::LEGACY_DEFAULT.into(),
+            double_click: false,
+            edge_hide: true,
+            ..Settings::default()
+        };
+        assert!(legacy.migrate_legacy_defaults());
+        assert_eq!(legacy.hotkey, crate::hotkey::DEFAULT);
+        assert!(legacy.double_click);
+        assert!(!legacy.edge_hide);
+        assert!(!legacy.migrate_legacy_defaults());
+
+        let mut customized = Settings {
+            hotkey: crate::hotkey::LEGACY_DEFAULT.into(),
+            double_click: false,
+            edge_hide: false,
+            ..Settings::default()
+        };
+        assert!(!customized.migrate_legacy_defaults());
+        assert_eq!(customized.hotkey, crate::hotkey::LEGACY_DEFAULT);
+        assert!(!customized.double_click);
     }
 }
