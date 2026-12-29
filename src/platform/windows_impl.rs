@@ -1360,7 +1360,7 @@ pub fn monitor_work_and_scale_at(
         let mut dpi_y = 0u32;
         let scale = (GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y).is_ok()
             && dpi_x > 0)
-            .then(|| dpi_x as f32 / 96.0);
+            .then_some(dpi_x as f32 / 96.0);
         let r = info.rcWork;
         Some((
             crate::windowing::Rect {
